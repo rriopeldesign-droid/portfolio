@@ -416,11 +416,13 @@
 .mz-js .is-in [data-mz-reveal-item], .mz-js [data-mz-reveal-item].is-in { opacity: 1; transform: none; }
 .mz-js .mz-reset [data-mz-reveal-item] { transition: none; }
 [data-mz-parallax] { transform: translateY(calc(var(--mz-p, 0) * var(--mz-parallax))) scale(1.08); will-change: transform; }
+/* The image is taller than its frame by exactly the drift, so no edge ever shows */
+:is(.mz-feature-img, .g-sf-img) img[data-mz-parallax] { top: calc(var(--mz-parallax) * -1); bottom: auto; height: calc(100% + var(--mz-parallax) * 2); transform: translateY(calc(var(--mz-p, 0) * var(--mz-parallax))); }
 .mz-locked { overflow: hidden; }
 
 /* Less motion, same page: movement stops and every state change becomes instant. */
 @media (prefers-reduced-motion: reduce) {
   *, *::before, *::after { animation-duration: 1ms !important; animation-delay: 0ms !important; animation-iteration-count: 1 !important; transition-duration: 1ms !important; transition-delay: 0ms !important; scroll-behavior: auto !important; }
   .mz-js [data-mz-reveal-item] { transform: none; }
-  [data-mz-parallax] { transform: none; }
+  [data-mz-parallax], :is(.mz-feature-img, .g-sf-img) img[data-mz-parallax] { transform: none; }
 }
