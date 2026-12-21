@@ -164,6 +164,19 @@
     window.addEventListener('resize', queue);
   }
 
+  // ---------- Deep links land on their section even after fonts and images shift the page ----------
+  if (location.hash.length > 1) {
+    let userMoved = false;
+    ['wheel', 'touchstart', 'keydown', 'mousedown'].forEach((t) => window.addEventListener(t, () => { userMoved = true; }, { once: true, passive: true }));
+    const land = () => {
+      if (userMoved) return;
+      const target = document.getElementById(decodeURIComponent(location.hash.slice(1)));
+      if (target) target.scrollIntoView({ behavior: 'instant', block: 'start' });
+    };
+    if (document.fonts && document.fonts.ready) document.fonts.ready.then(land);
+    window.addEventListener('load', land);
+  }
+
   // ---------- Tokens: CSS straight from tokens.css, JSON built from it ----------
   const tokCss = document.getElementById('tok-css');
   const tokJson = document.getElementById('tok-json');
