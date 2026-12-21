@@ -8,7 +8,7 @@ const clamp = (x, a = 0, b = 1) => Math.min(b, Math.max(a, x)), smooth = (t) => 
 
 export function createScan(scene) {
   const root = new Group(); root.visible = false; scene.add(root);
-  const disc = new Mesh(turned([[0, -0.05], [0.985, -0.05], [1, -0.04], [1, -0.008], [0.992, 0], [0, 0]], 96, 0), new MeshStandardMaterial({ color: "#fbf8f3", roughness: 0.7 })); disc.receiveShadow = true; root.add(disc);
+  const disc = new Mesh(turned([[0, -0.05], [0.985, -0.05], [1, -0.04], [1, -0.008], [0.992, 0], [0, 0]], 96, 0), new MeshStandardMaterial({ color: "#fbf8f3", roughness: 0.7 })); disc.receiveShadow = true; disc.position.y = 0.006; root.add(disc); // a hair above the floor, so the two never flicker
   const sweep = new Mesh(new RingGeometry(0.989, 1, 128).rotateX(-Math.PI / 2), new MeshBasicMaterial({ color: "#C44500", side: DoubleSide, transparent: true, toneMapped: false })), veil = new Mesh(new CylinderGeometry(0.985, 0.985, 0.16, 96, 1, true).translate(0, 0.08, 0), new MeshBasicMaterial({ color: "#C44500", transparent: true, opacity: 0.09, side: DoubleSide, depthWrite: false, toneMapped: false }));
   sweep.add(veil); root.add(sweep);
   const dims = new Group(); root.add(dims); const lineMat = new MeshBasicMaterial({ color: "#64677B", toneMapped: false, transparent: true });
@@ -17,7 +17,7 @@ export function createScan(scene) {
 
   function clear() { if (!s.layers) return; for (const g of [s.layers.points, s.layers.wire, s.layers.photos]) { g.removeFromParent(); g.traverse((o) => { if (o.geometry) o.geometry.dispose(); if (o.material) { o.material.map?.dispose(); o.material.dispose(); } }); } s.layers = null; }
 
-  function load(piece, shoot) {
+  function load(piece, shoot, warm) {
     clear(); s.piece = piece; const size = piece.size(), pad = piece.def.place === "ceiling" ? 0.25 - piece.low : piece.def.place === "wall" ? piece.h / 2 + 0.06 : 0;
     s.pad = pad; s.H = piece.type === "pendant" ? size.h + 0.55 : piece.h + (piece.def.place === "wall" ? 0.06 : 0); s.size = size; s.R = Math.hypot(size.w, size.d) / 2 + 0.22;
     disc.scale.set(s.R, 1, s.R); sweep.scale.set(s.R, 1, s.R);
@@ -42,9 +42,10 @@ export function createScan(scene) {
     const set = (i, a, b) => { const m = bars[i]; m.position.set((a[0] + b[0]) / 2, (a[1] + b[1]) / 2, (a[2] + b[2]) / 2); m.scale.set(Math.max(t, Math.abs(a[0] - b[0])), Math.max(t, Math.abs(a[1] - b[1])), Math.max(t, Math.abs(a[2] - b[2]))); }, k = 0.045;
     set(0, [x0, y, zf], [x1, y, zf]); set(1, [x0, y, zf - k], [x0, y, zf + k]); set(2, [x1, y, zf - k], [x1, y, zf + k]);
     set(3, [xr, y, z0], [xr, y, z1]); set(4, [xr - k, y, z0], [xr + k, y, z0]); set(5, [xr - k, y, z1], [xr + k, y, z1]);
-    set(6, [xr, y0, zf], [xr, y0 + h, zf]); set(7, [xr - k, y0, zf], [xr + k, y0, zf]); set(8, [xr - k, y0 + h, zf], [xr + k, y0 + h, zf]);
-    s.marks = [{ p: new Vector3((x0 + x1) / 2, y, zf), v: w }, { p: new Vector3(xr, y, (z0 + z1) / 2), v: d }, { p: new Vector3(xr, y0 + h / 2, zf), v: h }];
-    set3(3);
+    set(6, [xr, y0, z0], [xr, y0 + h, z0]); set(7, [xr - k, y0, z0], [xr + k, y0, z0]); set(8, [xr - k, y0 + h, z0], [xr + k, y0 + h, z0]);
+    s.marks = [{ p: new Vector3((x0 + x1) / 2, y, zf), v: w }, { p: new Vector3(xr, y, (z0 + z1) / 2), v: d }, { p: new Vector3(xr, y0 + h / 2, z0), v: h }];
+    // Draw every layer once out of sight, so nothing has to be prepared halfway through the steps
+    points.visible = wire.visible = true; warm(); set3(3);
   }
 
   // k runs from 0 to 3: photos, points, mesh, finished

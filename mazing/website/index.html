@@ -70,6 +70,8 @@
     <symbol id="i-alert" viewBox="0 0 24 24"><path d="M12 3.5l9 16H3z" /><path d="M12 10v4M12 17h.01" /></symbol>
     <symbol id="i-check-circle" viewBox="0 0 24 24"><circle cx="12" cy="12" r="9" /><path d="M8 12.5l2.5 2.5 5.5-6" /></symbol>
     <symbol id="i-x-circle" viewBox="0 0 24 24"><circle cx="12" cy="12" r="9" /><path d="M9 9l6 6M15 9l-6 6" /></symbol>
+    <symbol id="i-play" viewBox="0 0 24 24"><path d="M8 5.5v13l10.5-6.5z" /></symbol>
+    <symbol id="i-pause" viewBox="0 0 24 24"><path d="M9 6v12M15 6v12" /></symbol>
     <symbol id="i-copy" viewBox="0 0 24 24"><rect x="8" y="8" width="12" height="12" rx="2" /><path d="M16 8V6a2 2 0 00-2-2H6a2 2 0 00-2 2v8a2 2 0 002 2h2" /></symbol>
     <symbol id="i-menu" viewBox="0 0 24 24"><path d="M4 7h16M4 12h16M4 17h16" /></symbol>
     <symbol id="i-star" viewBox="0 0 24 24"><path fill="currentColor" stroke="none" d="M12 2.8l2.8 5.8 6.3.9-4.6 4.4 1.1 6.3L12 17.2l-5.6 3 1.1-6.3L2.9 9.5l6.3-.9z" /></symbol>
@@ -138,7 +140,7 @@
     <div class="r-ui" data-ui>
       <div class="r-head">
         <div class="r-title" data-for="room"><h2>AI Room Designer</h2><p>Drag a piece in, move it around and turn it with the orange handle.</p></div>
-        <div class="r-title" data-for="model"><h2>AI 3D models and AR</h2><p>A few product photos become a finished 3D model. Drag to turn it.</p></div>
+        <div class="r-title" data-for="model"><h2>AI 3D models and AR</h2><p>Four product photos become a 3D model. Drag it to turn it around.</p></div>
       </div>
       <button class="r-round r-exit" type="button" data-exit><svg class="mz-icon" aria-hidden="true"><use href="#i-back" /></svg><span>Back to the house</span></button>
 
@@ -176,9 +178,10 @@
         </div>
         <div class="r-tools r-tools--scan" data-for="model">
           <div class="r-scan-info"><b data-model-name></b><span data-model-size></span></div>
+          <button class="r-scan-play" type="button" data-scan-play data-state="Pause" aria-label="Pause"><svg class="mz-icon" aria-hidden="true"><use href="#i-play" /></svg><svg class="mz-icon" aria-hidden="true"><use href="#i-pause" /></svg><svg class="mz-icon" aria-hidden="true"><use href="#i-turn-left" /></svg></button>
           <div class="r-scan">
             <input type="range" min="0" max="3" step="0.01" value="3" data-scan aria-label="From photos to finished model" />
-            <div class="r-scan-steps" data-scan-steps><button type="button" data-step="0">Photos</button><button type="button" data-step="1">Points</button><button type="button" data-step="2">Mesh</button><button type="button" data-step="3">Finished</button></div>
+            <div class="r-scan-steps" data-scan-steps><button type="button" data-step="0" style="--i:0">Photos</button><button type="button" data-step="1" style="--i:1">Points</button><button type="button" data-step="2" style="--i:2">Mesh</button><button type="button" data-step="3" style="--i:3">Finished</button></div>
           </div>
         </div>
         <div class="r-modes" role="radiogroup" aria-label="Product">

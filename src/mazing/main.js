@@ -46,7 +46,9 @@ export function mount(root) {
     T: reduce.matches ? 99 : 0, q: 0, qv: 0, p: 0, mode: "room", inside: false, unpacked: false, busy: false, touched: false, eve: 0, eveGoal: 0, studio: 0, studioGoal: 0, close: 0, closeGoal: 0,
     style: 0, orbit: { az: 0, el: 0, gaz: 0, gel: 0 }, tilt: { x: 0, y: 0, gx: 0, gy: 0 }, spin: 0, spinV: 0, scanK: 3, scanPlay: false, drag: null, focus: null, wipe: null, flights: [], spawns: [], dirty: true, visible: true, last: 0, shot: null, wall: new Color(WALLS[0].hex), wallGoal: new Color(WALLS[0].hex), floor: "oak", raf: 0, started: false,
   };
-  const wake = () => { st.dirty = true; if (!st.raf && st.visible) { st.last = performance.now(); st.raf = requestAnimationFrame(tick); } };
+  // One frame is ever waiting at a time. While a frame is being drawn, wake() only marks the next one as needed and the
+  // loop asks for it when it ends. Asking twice would double the work every frame.
+  let drawing = false; const wake = () => { st.dirty = true; if (!drawing && !st.raf && st.visible) { st.last = performance.now(); st.raf = requestAnimationFrame(tick); } };
   const say = (t) => { $("[data-live]").textContent = t; };
 
   // ── The living room as you first see it ──
@@ -120,16 +122,30 @@ export function mount(root) {
   const sendHome = (p) => { if (p.home) { Object.assign(p.goal, p.home); p.home = null; } p.clip.constant = 1e4; p.scaleGoal = 0; };
   function enterModel(p) {
     room.pieces.forEach((q) => { if (q !== p) { q.scaleGoal = 0; } }); if (!p.home) p.home = { ...p.goal }; p.scaleGoal = 1; p.root.scale.setScalar(1);
-    scan.load(p, (az, cv) => { const m = p.model, par = m.parent, hold = new Group(); if (p.type === "pendant") { p.clip.constant = 2.28; } hold.add(m); stage.thumb(hold, cv, { az, el: 0.26, zoom: 0.95, top: p.type === "pendant" ? 2.28 : 0 }); par.add(m); p.clip.constant = 1e4; });
+    scan.load(p, (az, cv) => { const m = p.model, par = m.parent, hold = new Group(); if (p.type === "pendant") { p.clip.constant = 2.28; } hold.add(m); stage.thumb(hold, cv, { az, el: 0.26, zoom: 0.95, top: p.type === "pendant" ? 2.28 : 0 }); par.add(m); p.clip.constant = 1e4; }, stage.render);
     Object.assign(p.goal, { x: 0, z: 0, y: scan.state.pad }); p.center = scan.state.size;  st.spin = 0; st.spinV = 0;
     $("[data-model-name]").textContent = p.def.name; $("[data-model-size]").textContent = `${[p.center.w, p.center.d, p.center.h].map((v) => Math.round(v * 100)).join(" × ")} cm`;
-    if (reduce.matches) setScan(3); else { setScan(0); st.scanPlay = "wait"; st.scanWait = 1.05; } say(`${p.def.name} as a 3D model. Drag to turn it.`);
+    if (reduce.matches) setScan(3); else { setScan(0); playScan(1.5); } say(`${p.def.name} as a 3D model. Drag to turn it.`);
   }
-  function leaveModel() { st.scanPlay = false; const p = st.focus; scan.set(3); room.pieces.forEach((q) => { if (q.home) { Object.assign(q.goal, q.home); q.home = null; } q.clip.constant = 1e4; q.scaleGoal = 1; }); if (p) { scan.clear(); } }
+  function leaveModel() { stopScan(); const p = st.focus; scan.set(3); room.pieces.forEach((q) => { if (q.home) { Object.assign(q.goal, q.home); q.home = null; } q.clip.constant = 1e4; q.scaleGoal = 1; }); if (p) { scan.clear(); } }
   const range = $("[data-scan]"), STAGES = ["Product photos", "Point cloud", "3D mesh", "Finished model"];
-  function setScan(k, from) { st.scanK = k; scan.set(k); if (!from) range.value = String(k); const n = Math.min(3, Math.floor(k + 0.35)); range.setAttribute("aria-valuetext", STAGES[n]); range.style.setProperty("--p", k / 3); $("[data-scan-steps]").querySelectorAll("button").forEach((b, i) => b.setAttribute("aria-pressed", i === n)); wake(); }
-  range.oninput = () => { st.scanPlay = false; setScan(+range.value, true); };
-  $("[data-scan-steps]").onclick = (e) => { const b = e.target.closest("button"); if (!b) return; const to = +b.dataset.step; if (reduce.matches) setScan(to); else { st.scanPlay = "to"; st.scanTo = to; } wake(); };
+  const steps = [...$("[data-scan-steps]").querySelectorAll("button")], playBtn = $("[data-scan-play]"); let stepNow = -1;
+  function setScan(k, from) {
+    st.scanK = k; scan.set(k); if (!from) range.value = String(k); range.style.setProperty("--p", (k / 3).toFixed(4));
+    const n = Math.round(k); if (n !== stepNow) { stepNow = n; range.setAttribute("aria-valuetext", STAGES[n]); steps.forEach((b, i) => { b.setAttribute("aria-pressed", i === n); b.classList.toggle("is-done", i <= n); }); }
+    playLabel(); wake();
+  }
+  // It plays by itself, resting on each step. The button pauses and replays; picking a step or dragging the slider takes over.
+  let playNow = ""; const playLabel = () => { const v = st.scanPlay === "auto" ? "Pause" : st.scanK >= 3 ? "Replay" : "Play"; if (v !== playNow) { playNow = v; playBtn.dataset.state = v; playBtn.setAttribute("aria-label", v); playBtn.title = v; } };
+  function stopScan() { st.scanPlay = false; st.scanHold = 0; playLabel(); }
+  function playScan(hold) { if (st.scanK >= 3) setScan(0); st.scanPlay = "auto"; st.scanTo = Math.min(3, Math.floor(st.scanK + 0.001) + 1); st.scanV = 0.85; st.scanHold = hold; playLabel(); wake(); }
+  function goScan(to) { if (reduce.matches) { stopScan(); setScan(to); return; } st.scanPlay = "to"; st.scanTo = to; st.scanV = Math.max(1.1, Math.abs(to - st.scanK) / 1.3); st.scanHold = 0; playLabel(); wake(); }
+  playBtn.onclick = () => { if (st.scanPlay === "auto") stopScan(); else playScan(st.scanK % 1 ? 0 : 0.5); };
+  range.onpointerdown = stopScan; range.oninput = () => { stopScan(); setScan(+range.value, true); };
+  // Let go anywhere and it settles on the nearest step
+  range.onpointerup = range.onpointercancel = range.onchange = () => { if (!st.scanPlay && st.scanK % 1) goScan(Math.round(st.scanK)); };
+  range.onkeydown = (e) => { const to = { ArrowRight: Math.floor(st.scanK + 0.001) + 1, ArrowUp: Math.floor(st.scanK + 0.001) + 1, ArrowLeft: Math.ceil(st.scanK - 0.001) - 1, ArrowDown: Math.ceil(st.scanK - 0.001) - 1, Home: 0, End: 3 }[e.key]; if (to === undefined) return; e.preventDefault(); goScan(clamp(to, 0, 3)); };
+  steps.forEach((b) => { b.onclick = () => goScan(+b.dataset.step); });
 
   // Configurator: options in a panel, and each change wipes across the piece
   const opts = $("[data-options]");
@@ -198,10 +214,10 @@ export function mount(root) {
     if (d.id !== e.pointerId) return; const far = Math.hypot(e.clientX - d.sx, e.clientY - d.sy);
     if (d.kind === "move") { if (!d.moved && far < 5) return; if (!d.moved) { d.moved = true; d.p.liftGoal = d.p.def.place === "wall" ? 0.05 : d.p.def.place === "ceiling" ? 0 : d.p.def.place === "rug" ? 0.02 : 0.075; bar.classList.remove("is-on"); st.touched = true; } follow(e); }
     else if (d.kind === "turn") { aimAt(e); const step = PI / 12, raw = angleTo(d.p) + d.a, snapd = Math.round(raw / step) * step; room.rotate(d.p, e.shiftKey ? raw : Math.abs(raw - snapd) < 0.075 ? snapd : raw); d.moved = true; st.touched = true; wake(); }
-    else { const dx = e.clientX - d.x, dy = e.clientY - d.y; d.x = e.clientX; d.y = e.clientY; if (d.kind === "spin") { st.spin += dx * 0.0095; st.spinV = dx * 0.0095 * 60; st.orbit.gel = clamp(st.orbit.gel + dy * 0.003, -0.3, 0.7); } else { const lim = st.inside ? (st.mode === "config" ? 0.7 : 0.62) : 0.85; st.orbit.gaz = clamp(st.orbit.gaz - dx * 0.0042, -lim, lim); if (e.pointerType === "mouse") st.orbit.gel = clamp(st.orbit.gel + dy * 0.0028, -0.2, 0.5); } wake(); }
+    else { const dx = e.clientX - d.x, dy = e.clientY - d.y; d.x = e.clientX; d.y = e.clientY; if (d.kind === "spin") { st.spin += dx * 0.0095; const el = Math.max(8, e.timeStamp - (d.t || e.timeStamp - 16)) / 1000; d.t = e.timeStamp; st.spinV = clamp(lerp(st.spinV, (dx * 0.0095) / el, 0.6), -3.6, 3.6); st.orbit.gel = clamp(st.orbit.gel + dy * 0.003, -0.3, 0.7); } else { const lim = st.inside ? (st.mode === "config" ? 0.7 : 0.62) : 0.85; st.orbit.gaz = clamp(st.orbit.gaz - dx * 0.0042, -lim, lim); if (e.pointerType === "mouse") st.orbit.gel = clamp(st.orbit.gel + dy * 0.0028, -0.2, 0.5); } wake(); }
   }
   function onUp(e) {
-    const d = st.drag; if (!d || d.id !== e.pointerId) return; st.drag = null; root.classList.remove("is-grabbing", "is-dropping", "is-carrying");
+    const d = st.drag; if (!d || d.id !== e.pointerId) return; st.drag = null; if (d.kind === "spin" && e.timeStamp - (d.t || 0) > 90) st.spinV = 0; root.classList.remove("is-grabbing", "is-dropping", "is-carrying");
     if (d.kind === "move") { const p = d.p; p.liftGoal = 0; if (d.out) { remove(p); } else { if (d.moved) { p.impulse(-1.5); if (p.ok === false) { if (d.fresh || !room.findSpot(p)) { toast("No free spot there."); remove(p); } else p.ok = true; } } p.scaleGoal = 1; } }
     else if (d.empty && Math.hypot(e.clientX - d.sx, e.clientY - d.sy) < 5) room.select(null); wake();
   }
@@ -257,7 +273,11 @@ export function mount(root) {
   // ── The loop. It stops by itself when nothing moves ──
   const near = (a, b, e = 0.0006) => Math.abs(a - b) < e, damp = (a, b, k, dt) => a + (b - a) * (1 - Math.exp(-dt * k));
   function tick(now) {
-    st.raf = 0; const raw = now - st.last, dt = Math.min(0.05, Math.max(0.001, raw / 1000)); st.last = now; let busy = st.dirty; st.dirty = false;
+    st.raf = 0; drawing = true; let more = false; try { more = draw(now); } finally { drawing = false; }
+    if (!st.raf && st.visible && (more || st.dirty || thumbs.length)) st.raf = requestAnimationFrame(tick);
+  }
+  function draw(now) {
+    const raw = now - st.last, dt = Math.min(0.05, Math.max(0.001, raw / 1000)); st.last = now; let busy = st.dirty; st.dirty = false;
     if (stage.resize()) busy = true;
     // The house builds itself, faster if the visitor is already scrolling
     if (st.T < house.ASSEMBLED + 0.9) { st.T += dt * (st.p > 0.25 ? 2.6 : 1); busy = true; if (st.T >= 2.6) root.classList.add("is-built"); }
@@ -276,8 +296,10 @@ export function mount(root) {
       if (p.type === "pendant" && st.mode !== "model" && !p.leaving && !p.free) { const v = clamp((st.q - 0.62) / 0.25); if (v < 1) { p.scaleGoal = p.scale = Math.max(0.0001, v); } else if (!st.drag) p.scaleGoal = 1; } }
     const flying = fly(dt); if (flying) busy = true;
     // 3D model: scanning and spinning
-    if (st.mode === "model") { const p = st.focus; if (st.scanPlay === "wait") { busy = true; st.scanWait -= dt; if (st.scanWait <= 0) { st.scanPlay = "to"; st.scanTo = 3; } } else if (st.scanPlay === "to") { busy = true; const d = st.scanTo - st.scanK, v = 0.82 * dt; if (Math.abs(d) <= v) { setScan(st.scanTo); st.scanPlay = false; } else setScan(st.scanK + Math.sign(d) * v); }
-      if (!st.drag) { const idle = reduce.matches || st.touchSpin ? 0 : st.scanPlay ? 0.32 : 0; st.spinV = damp(st.spinV, idle, 3.2, dt); if (Math.abs(st.spinV) > 0.004) { st.spin += st.spinV * dt; busy = true; } } p.goal.ry = -0.32 + st.spin; p.root.rotation.y = st.studio > 0.6 ? p.goal.ry : p.root.rotation.y; const c = p.center, cx = (c.x0 + c.x1) / 2, cz = (c.z0 + c.z1) / 2, co = Math.cos(p.root.rotation.y), si = Math.sin(p.root.rotation.y); p.goal.x = -(cx * co + cz * si); p.goal.z = cx * si - cz * co; if (st.studio > 0.9) { p.root.position.x = p.goal.x; p.root.position.z = p.goal.z; } scan.dims.position.set(p.root.position.x, 0, p.root.position.z); }
+    if (st.mode === "model") { const p = st.focus; if (st.scanPlay) { busy = true; if (st.scanHold > 0) st.scanHold -= dt; else { const d = st.scanTo - st.scanK, v = st.scanV * dt; if (Math.abs(d) > v) setScan(st.scanK + Math.sign(d) * v); else { const next = st.scanPlay === "auto" && st.scanTo < 3; if (!next) st.scanPlay = false; setScan(st.scanTo); if (next) { st.scanTo++; st.scanHold = 0.9; } } } }
+      if (!st.drag) { st.spinV = damp(st.spinV, 0, 3.2, dt); if (Math.abs(st.spinV) > 0.004) { st.spin += st.spinV * dt; busy = true; } if (st.scanPlay === "auto") st.spin = damp(st.spin, Math.round(st.spin / (2 * PI)) * 2 * PI, 2, dt); }
+      // It turns a little with every step and always ends facing the visitor
+      p.goal.ry = -0.32 + st.spin + (st.scanK - 3) * 0.3; p.root.rotation.y = st.studio > 0.6 ? p.goal.ry : p.root.rotation.y; const c = p.center, cx = (c.x0 + c.x1) / 2, cz = (c.z0 + c.z1) / 2, co = Math.cos(p.root.rotation.y), si = Math.sin(p.root.rotation.y); p.goal.x = -(cx * co + cz * si); p.goal.z = cx * si - cz * co; if (st.studio > 0.9) { p.root.position.x = p.goal.x; p.root.position.z = p.goal.z; } scan.dims.position.set(p.root.position.x, 0, p.root.position.z); }
     if (st.closeGoal && st.focus) { const p = st.focus, f = ((p.goal.ry + PI) % (2 * PI)) - PI, box = boxOf(p), az = p.def.place === "wall" ? (p.wall === "left" ? 1.15 : 0.35) : clamp(Math.abs(f) < 1.9 ? f * 0.55 + 0.42 : 0.7, 0.2, 1.2); if (!st.closeShot || st.close < 0.02) st.closeShot = { box, az }; else { const c = st.closeShot, k = 1 - Math.exp(-dt * 6); let mv = Math.abs(az - c.az); c.az += (az - c.az) * k; for (const e of ["min", "max"]) for (let i = 0; i < 3; i++) { mv += Math.abs(box[e][i] - c.box[e][i]); c.box[e][i] += (box[e][i] - c.box[e][i]) * k; } if (mv > 0.004) busy = true; } }
     if (st.wipe) { const w = st.wipe; w.t += dt / 0.72; busy = true; const k = smooth(clamp(w.t)), c = w.dir.dot(w.p.root.position) - w.r + 2 * w.r * k; w.p.clip.normal.copy(w.dir).negate(); w.p.clip.constant = c; w.oldClip.normal.copy(w.dir); w.oldClip.constant = -c; if (w.t >= 1) finishWipe(); }
     if (room.update(dt, st.mode === "room" && st.inside)) busy = true;
@@ -292,7 +314,7 @@ export function mount(root) {
       if (!st.started) { st.started = true; root.classList.add("is-ready"); }
       if (raw < 200 && st.T > 1 && stage.pace(raw)) st.dirty = true;
     }
-    if (st.visible && (busy || st.dirty || thumbs.length)) st.raf = requestAnimationFrame(tick);
+    return busy;
   }
 
   new IntersectionObserver(([e]) => { st.visible = e.isIntersecting; if (st.visible) wake(); else if (st.raf) { cancelAnimationFrame(st.raf); st.raf = 0; } }).observe(pin);
