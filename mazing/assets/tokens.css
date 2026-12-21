@@ -1,6 +1,6 @@
 /*
-  Mazing design tokens · v1.1
-  One orange, two navies, square corners and 90px between sections.
+  Mazing design tokens · v1.2
+  One orange, two navies, two corner radii and 90px between sections.
   Values marked "proposed" are new. Everything else is in use on mazingxr.com today.
   Prepared by Robert Riopel as a concept for Mazing GmbH.
 */
@@ -94,8 +94,8 @@
   --mz-header-h: 72px;         /* proposed: the same on every screen size */
 
   /* ---------- Radius ---------- */
-  --mz-radius: 0;              /* proposed: every corner is square */
-  --mz-radius-round: 50%;      /* radio buttons only */
+  --mz-radius: 12px;           /* the baseline: buttons, cards, images, fields, menus, panels */
+  --mz-radius-full: 999px;     /* pills, dots, switches and radio buttons */
 
   /* ---------- Elevation ---------- */
   --mz-shadow-sm: 0 1px 2px rgba(3, 1, 52, 0.06);

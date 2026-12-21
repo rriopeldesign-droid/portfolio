@@ -8,7 +8,7 @@
   <meta name="referrer" content="no-referrer" />
   <meta name="description" content="Brand and design system for Mazing, documented from mazingxr.com. A concept prepared by Robert Riopel." />
   <meta name="theme-color" content="#030134" />
-  <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Crect width='32' height='32' fill='%23030134'/%3E%3Cpath d='M14.3 7h3.4L25 25h-3.4L16 11.4 10.4 25H7z' fill='%23C44500'/%3E%3C/svg%3E" />
+  <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Crect width='32' height='32' rx='8' fill='%23030134'/%3E%3Cpath d='M14.3 7h3.4L25 25h-3.4L16 11.4 10.4 25H7z' fill='%23C44500'/%3E%3C/svg%3E" />
   <link rel="preconnect" href="https://fonts.googleapis.com" />
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
   <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Montserrat:ital,wght@0,400;0,500;0,600;0,700;1,400&amp;display=swap" />
@@ -91,7 +91,7 @@
     <a href="/mazing/" aria-current="page">Brand guide</a>
     <span class="g-tab-soon" aria-disabled="true">New website design <em>Soon</em></span>
   </nav>
-  <span class="g-top-meta">v1.1 · 21 Dec 2026</span>
+  <span class="g-top-meta">v1.2 · 21 Dec 2026</span>
   <button class="g-menu-btn" type="button" aria-controls="g-side" aria-expanded="false">
     <svg class="mz-icon mz-icon--sm" aria-hidden="true"><use href="#i-menu" /></svg>Contents
   </button>
@@ -171,9 +171,9 @@
     <!-- ============ COVER ============ -->
     <section class="g-cover" aria-labelledby="cover-h">
       <div class="g-wrap">
-        <span class="mz-label mz-label--mark">Brand and design system · v1.1</span>
+        <span class="mz-label mz-label--mark">Brand and design system · v1.2</span>
         <h1 id="cover-h">Mazing Design System</h1>
-        <p class="g-cover-lead">The colours, type, spacing and components that make mazingxr.com feel like Mazing, documented from the live site and cut down to the essentials. One orange, two navies, square corners and plenty of white space.</p>
+        <p class="g-cover-lead">The colours, type, spacing and components that make mazingxr.com feel like Mazing, documented from the live site and cut down to the essentials. One orange, two navies, soft corners and plenty of white space.</p>
         <div class="g-cover-meta">
           <span>Revised <strong>21 December 2026</strong></span>
           <span>Sourced from <strong>mazingxr.com</strong> and <strong>Mazing.World</strong></span>
@@ -181,7 +181,7 @@
         </div>
         <div class="g-stats">
           <div class="g-stat"><b>16 <small>to</small> 3</b><span>brand colours. Eight oranges and eight navies become one orange and two navies.</span></div>
-          <div class="g-stat"><b>10 <small>to</small> 0</b><span>corner radii. Every corner is square. Only radio buttons stay round.</span></div>
+          <div class="g-stat"><b>10 <small>to</small> 2</b><span>corner radii. One soft corner for everything, and a full round for pills and dots.</span></div>
           <div class="g-stat"><b>5.0<small>:1</small></b><span>contrast on the main button, up from 3.17:1. It now passes WCAG AA.</span></div>
           <div class="g-stat"><b>90<small>px</small></b><span>above and below every section, on every page and every screen.</span></div>
         </div>
@@ -298,8 +298,8 @@
           <article class="g-finding">
             <div class="g-finding-head"><span class="g-finding-n">9</span><h4>Ten different corner radii</h4><span class="g-impact g-impact--low">Low</span></div>
             <div class="g-finding-body">
-              <div><p class="g-finding-k">Problem</p><p>The homepage uses nine radii from 2 to 30px plus fully round pills, while inner pages use square buttons. Nothing about the brand calls for rounded corners, and the mix reads as unplanned.</p></div>
-              <div><p class="g-finding-k g-finding-k--fix">Solution</p><p>Every corner is square. Radio buttons stay round so they can't be mistaken for checkboxes. It's simpler to build, and it matches the precise, architectural feel of the wordmark.</p></div>
+              <div><p class="g-finding-k">Problem</p><p>The homepage uses nine radii from 2 to 30px plus fully round pills, while inner pages use square buttons. Many sit only a pixel or two apart, so the mix reads as unplanned.</p></div>
+              <div><p class="g-finding-k g-finding-k--fix">Solution</p><p>Everything stays rounded, with two values doing all the work. Buttons, cards, images and fields share one 12px corner. Pills, dots and switches are fully round. The other eight go.</p></div>
             </div>
           </article>
           <article class="g-finding">
@@ -449,7 +449,7 @@
         </div>
 
         <h3 class="g-h3">Aspect ratios and corners</h3>
-        <p class="g-p">Four ratios cover every slot on the site. Every image has square corners, on its own or inside a tile.</p>
+        <p class="g-p">Four ratios cover every slot on the site. Every image has the same 12px corner. When an image fills the top of a card, the card rounds it.</p>
         <div class="g-ratios">
           <div class="g-ratio" style="height:88px;aspect-ratio:16/9">16:9<br />features</div>
           <div class="g-ratio" style="height:88px;aspect-ratio:16/7">16:7<br />solution headers</div>
@@ -582,7 +582,7 @@
 
         <h3 class="g-h3">Balance</h3>
         <p class="g-p">Across a full page, aim for roughly 60% white and Linen, 35% Midnight and no more than 5% orange. Orange works because it's rare.</p>
-        <div style="display:flex;height:56px;overflow:hidden;border:1px solid var(--mz-line);font-size:12px;font-weight:700">
+        <div style="display:flex;height:56px;overflow:hidden;border:1px solid var(--mz-line);border-radius:var(--mz-radius);font-size:12px;font-weight:700">
           <div style="flex:36;background:#fff;display:flex;align-items:center;padding:0 14px">White 36%</div>
           <div style="flex:24;background:#F5F3EF;display:flex;align-items:center;padding:0 14px">Linen 24%</div>
           <div style="flex:35;background:#030134;color:#fff;display:flex;align-items:center;padding:0 14px">Midnight 35%</div>
@@ -798,15 +798,19 @@
       <div class="g-wrap">
         <p class="g-kicker">Foundations</p>
         <h2 id="radius-h">Radius</h2>
-        <p class="g-lead">There is no radius. Every button, card, field, image, menu and badge has square corners, which echoes the straight cuts of the wordmark and makes the system simpler to build. The one exception is the radio button.</p>
+        <p class="g-lead">Everything is rounded, and two values cover all of it. A 12px corner is the baseline for anything that holds content or can be pressed. Small things such as pills and dots are fully round.</p>
         <div class="g-radii">
-          <div class="g-radius"><i></i><div><b>Square · 0</b><span>Everything. Buttons, cards, images, fields, chips, menus, badges and the focus outline. Token <code>--mz-radius</code>.</span></div></div>
-          <div class="g-radius g-radius--round"><i></i><div><b>Round · 50%</b><span>Radio buttons only, so they can't be mistaken for checkboxes. Token <code>--mz-radius-round</code>.</span></div></div>
+          <div class="g-radius"><i></i><div><b>Baseline · 12px</b><span>Buttons, cards, images, fields, menus, panels, alerts and icon tiles. Token <code>--mz-radius</code>.</span></div></div>
+          <div class="g-radius g-radius--full"><i></i><div><b>Full · 999px</b><span>Chips, badges, image tags, status dots, switches and radio buttons. Token <code>--mz-radius-full</code>.</span></div></div>
         </div>
+        <ul class="g-list" style="margin-top:20px">
+          <li><strong>Checkboxes use half the baseline.</strong> They are only 20px wide, so a 12px corner would turn them into circles and people would read them as radio buttons.</li>
+          <li><strong>Full-width bands stay straight.</strong> The header, the footer and page sections run to the edge of the screen, so they have no corners to round.</li>
+        </ul>
         <div class="g-retired">
-          <div class="g-retired-head">Retired radii <span>10 values</span></div>
-          <div class="g-retired-row"><b>Corners<span>homepage and theme</span></b><div class="g-retired-list"><span class="g-x"><i style="border-radius:2px;background:var(--mz-linen)"></i>2px</span><span class="g-x"><i style="border-radius:3px;background:var(--mz-linen)"></i>3px</span><span class="g-x"><i style="border-radius:4px;background:var(--mz-linen)"></i>6px</span><span class="g-x"><i style="border-radius:4px;background:var(--mz-linen)"></i>7px</span><span class="g-x"><i style="border-radius:5px;background:var(--mz-linen)"></i>8px</span><span class="g-x"><i style="border-radius:6px;background:var(--mz-linen)"></i>10px</span><span class="g-x"><i style="border-radius:7px;background:var(--mz-linen)"></i>12px</span><span class="g-x"><i style="border-radius:8px;background:var(--mz-linen)"></i>20px</span><span class="g-x"><i style="border-radius:8px;background:var(--mz-linen)"></i>30px</span></div></div>
-          <div class="g-retired-row"><b>Fully round<span>pills and dots</span></b><div class="g-retired-list"><span class="g-x"><i style="border-radius:50%;background:var(--mz-linen)"></i>999px pills</span><span class="g-retired-note">Status dots become 8px squares.</span></div></div>
+          <div class="g-retired-head">Retired radii <span>8 values</span></div>
+          <div class="g-retired-row"><b>Too small<span>homepage and theme</span></b><div class="g-retired-list"><span class="g-x"><i style="border-radius:1px;background:var(--mz-linen)"></i>2px</span><span class="g-x"><i style="border-radius:2px;background:var(--mz-linen)"></i>3px</span><span class="g-x"><i style="border-radius:3px;background:var(--mz-linen)"></i>6px</span><span class="g-x"><i style="border-radius:3px;background:var(--mz-linen)"></i>7px</span><span class="g-x"><i style="border-radius:4px;background:var(--mz-linen)"></i>8px</span><span class="g-x"><i style="border-radius:5px;background:var(--mz-linen)"></i>10px</span><span class="g-retired-note">All become 12px.</span></div></div>
+          <div class="g-retired-row"><b>Too large<span>homepage and theme</span></b><div class="g-retired-list"><span class="g-x"><i style="border-radius:7px;background:var(--mz-linen)"></i>20px</span><span class="g-x"><i style="border-radius:8px;background:var(--mz-linen)"></i>30px</span><span class="g-retired-note">Chips become full pills. Anything else becomes 12px.</span></div></div>
         </div>
       </div>
     </section>
@@ -1106,7 +1110,7 @@
           <li><strong>Target size.</strong> Buttons, arrows, menu items and social links are at least 44px tall.</li>
           <li><strong>One H1 per page.</strong> The H1 is the main headline, never the label above it.</li>
           <li><strong>Describe images.</strong> The homepage's alt text is already specific and useful. Keep that standard everywhere.</li>
-          <li><strong>Colour is never the only signal.</strong> Status squares always come with a word such as "Live" or "Approved".</li>
+          <li><strong>Colour is never the only signal.</strong> Status dots always come with a word such as "Live" or "Approved".</li>
           <li><strong>Respect reduced motion.</strong> Movement stops when the visitor asks for less motion, and nothing is hidden.</li>
           <li><strong>The menu works by keyboard.</strong> Escape closes the phone menu and returns focus to the menu button.</li>
         </ul>
@@ -1118,7 +1122,7 @@
       <div class="g-wrap">
         <p class="g-kicker">Components</p>
         <h2 id="buttons-h">Buttons</h2>
-        <p class="g-lead">"Book a demo" is the primary action on every page. Use one primary button per view, back it up with a secondary button or a text link, and keep the arrow, which tells people the button goes somewhere. Buttons are square, and on hover a new fill wipes across from the left.</p>
+        <p class="g-lead">"Book a demo" is the primary action on every page. Use one primary button per view, back it up with a secondary button or a text link, and keep the arrow, which tells people the button goes somewhere. Every button has the 12px corner, and on hover a new fill wipes across from the left.</p>
 
         <div class="g-demo">
           <div class="g-demo-bar"><div class="g-demo-left"><span class="g-demo-name">On light</span><span class="g-tag g-tag--proposed">Proposed</span></div><button class="g-copy" type="button" data-copy-demo><svg class="mz-icon" aria-hidden="true"><use href="#i-copy" /></svg>Copy HTML</button></div>
@@ -1171,7 +1175,7 @@
             <tr><td>Secondary</td><td>52px tall, 32px sides</td><td>14 / 700 / +0.08em / capitals</td><td>None, 1px Midnight edge</td><td>Midnight wipe, label turns white</td></tr>
             <tr><td>Small</td><td>44px tall, 20px sides</td><td>14 / 600 / sentence case</td><td>Either of the above</td><td>The same wipe</td></tr>
             <tr><td>Text link</td><td>Auto</td><td>15 / 700, with an arrow</td><td>Orange, white on dark</td><td>Turns Midnight, arrow moves 4px</td></tr>
-            <tr><td>All</td><td colspan="4">Square corners · 400ms wipe on ease out · 98% press for 100ms · 2px orange focus outline · one primary per view</td></tr>
+            <tr><td>All</td><td colspan="4">12px corners · 400ms wipe on ease out · 98% press for 100ms · 2px orange focus outline · one primary per view</td></tr>
           </tbody>
         </table></div>
 
@@ -1210,7 +1214,7 @@
       <div class="g-wrap">
         <p class="g-kicker">Components</p>
         <h2 id="labels-h">Labels</h2>
-        <p class="g-lead">Eyebrows and pills are gone. In their place is one plain text style, the label. It's 14px semibold, in sentence case and set in Slate, and it names a section without shouting. An optional orange square marks the one label per page that should be seen first, usually in the hero.</p>
+        <p class="g-lead">Eyebrows and pills are gone. In their place is one plain text style, the label. It's 14px semibold, in sentence case and set in Slate, and it names a section without shouting. An optional orange dot marks the one label per page that should be seen first, usually in the hero.</p>
         <div class="g-demo">
           <div class="g-demo-bar"><div class="g-demo-left"><span class="g-demo-name">Labels on light</span><span class="g-tag g-tag--proposed">Proposed</span></div><button class="g-copy" type="button" data-copy-demo><svg class="mz-icon" aria-hidden="true"><use href="#i-copy" /></svg>Copy HTML</button></div>
           <div class="g-stage" style="gap:48px">
@@ -1231,7 +1235,7 @@
             <tr><td>Type</td><td>14 / 1.4 · 600 · sentence case · normal tracking</td></tr>
             <tr><td>Colour</td><td>Slate on light, Lavender on dark</td></tr>
             <tr><td>Space below</td><td>16px to the headline</td></tr>
-            <tr><td>Marker</td><td>8px orange square, 10px before the text, once per page</td></tr>
+            <tr><td>Marker</td><td>8px orange dot, 10px before the text, once per page</td></tr>
             <tr><td>Markup</td><td>A plain <code>&lt;p&gt;</code>, never a heading, so the headline under it stays the real title</td></tr>
           </tbody>
         </table></div>
@@ -1254,7 +1258,7 @@
           <div class="g-stage" style="gap:20px">
             <span class="mz-badge">Shared with retailers</span>
             <span class="mz-badge mz-badge--dark">Live in webshop</span>
-            <span style="display:inline-block;padding:16px;background:#8C6E52"><span class="mz-tag">AI image created by Kettler</span></span>
+            <span style="display:inline-block;padding:16px;border-radius:var(--mz-radius);background:#8C6E52"><span class="mz-tag">AI image created by Kettler</span></span>
           </div>
           <div class="g-demo-caption">Neutral and dark badges for assets, and the tag that credits an image. The tag only ever sits on a photo.</div>
         </div>
@@ -1265,7 +1269,7 @@
             <span class="mz-status mz-status--neutral">Exporting</span>
             <span class="mz-status mz-status--error">Failed</span>
           </div>
-          <div class="g-demo-caption">An 8px square and a word. Pending states are neutral, so there is no warning colour.</div>
+          <div class="g-demo-caption">An 8px dot and a word. Pending states are neutral, so there is no warning colour.</div>
         </div>
         <div class="g-retired">
           <div class="g-retired-head">Retired badges <span>4 styles</span></div>
@@ -1278,7 +1282,7 @@
       <div class="g-wrap">
         <p class="g-kicker">Components</p>
         <h2 id="chips-h">Chips</h2>
-        <p class="g-lead">Chips list the systems Mazing plugs into. They are square like everything else, with a hairline border on white, so they never look like buttons.</p>
+        <p class="g-lead">Chips list the systems Mazing plugs into. They are full pills with a hairline border on white, so they never look like buttons.</p>
         <div class="g-demo">
           <div class="g-demo-bar"><div class="g-demo-left"><span class="g-demo-name">Integration chips</span><span class="g-tag g-tag--site">On site</span></div><button class="g-copy" type="button" data-copy-demo><svg class="mz-icon" aria-hidden="true"><use href="#i-copy" /></svg>Copy HTML</button></div>
           <div class="g-stage g-stage--linen" style="gap:8px">
@@ -1590,7 +1594,7 @@
             <tr><td>Surface</td><td>Midnight, 90px above the content like every section</td></tr>
             <tr><td>Column headings</td><td>14px semibold, white</td></tr>
             <tr><td>Links</td><td>14px Lavender, 44px tall targets with padding, white with an underline on hover</td></tr>
-            <tr><td>Social</td><td>44px square buttons with a hairline, filled white on hover</td></tr>
+            <tr><td>Social</td><td>44px buttons with 12px corners and a hairline, filled white on hover</td></tr>
             <tr><td>Wordmark</td><td>The full logo across the whole width in white at 7%, cropped by the bottom edge</td></tr>
           </tbody>
         </table></div>
@@ -1605,7 +1609,7 @@
       <div class="g-wrap">
         <p class="g-kicker">Components</p>
         <h2 id="cards-h">Cards</h2>
-        <p class="g-lead">Five card types do almost all of the homepage's work. They share square corners, flat surfaces and a link pinned to the bottom. Card images zoom in slowly on hover.</p>
+        <p class="g-lead">Five card types do almost all of the homepage's work. They share the 12px corner, flat surfaces and a link pinned to the bottom. Card images zoom in slowly on hover.</p>
 
         <h3 class="g-h3">Feature card</h3>
         <div class="g-demo">
@@ -1628,7 +1632,7 @@
             <article class="mz-tile"><div class="mz-tile-media"><img src="https://mazingxr.com/wp-content/uploads/2026/10/mazing-ki-raumdesigner-freigestellt.webp" alt="A room before, the chosen products and the furnished room after" loading="lazy" decoding="async" /></div><h3>AI Room Designer</h3><p>Shoppers photograph their room and place your products in it, online or in store.</p><div class="mz-foot"><a class="mz-more" href="#cards">Explore the AI Room Designer</a></div></article>
             <article class="mz-tile"><div class="mz-tile-media"><img src="https://mazingxr.com/wp-content/uploads/2026/10/mazing-ki-3d-modell-freigestellt.webp" alt="A product photo of an armchair becoming a 3D model" loading="lazy" decoding="async" /></div><h3>AI 3D models and AR</h3><p>Two or three product photos become a 3D model for 360° views and web AR.</p><div class="mz-foot"><a class="mz-more" href="#cards">Explore AI 3D models</a></div></article>
             <article class="mz-tile"><div class="mz-tile-media"><img src="https://mazingxr.com/wp-content/uploads/2026/10/mazing-3d-konfigurator-freigestellt.webp" alt="3D configurator with fabric and colour variants" loading="lazy" decoding="async" /></div><h3>3D configurator</h3><p>Fabrics, colours and modules, chosen right on the product page.</p><div class="mz-foot"><a class="mz-more" href="#cards">Explore the 3D configurator</a></div></article>
-            <article class="mz-tile"><div class="mz-tile-media" style="display:grid;align-content:center;gap:12px;padding:14px;background:var(--mz-white)"><div style="display:flex;align-items:center;gap:10px;font-size:12px;font-weight:600;color:var(--mz-midnight)"><i style="width:28px;height:28px;flex:none;background:#D9CBB8"></i><span>SOFA_3S_114<br /><span class="mz-status" style="margin-top:4px;font-size:11px">Shared</span></span></div><div style="display:flex;align-items:center;gap:10px;font-size:12px;font-weight:600;color:var(--mz-midnight)"><i style="width:28px;height:28px;flex:none;background:#B9A48C"></i><span>ARMCHAIR_002<br /><span class="mz-status" style="margin-top:4px;font-size:11px">Live</span></span></div><div style="display:flex;align-items:center;gap:10px;font-size:12px;font-weight:600;color:var(--mz-midnight)"><i style="width:28px;height:28px;flex:none;background:#8C6E52"></i><span>TABLE_OAK_220<br /><span class="mz-status mz-status--neutral" style="margin-top:4px;font-size:11px">Exporting</span></span></div></div><h3>DAM and integration</h3><p>One library for every visual, delivered to your shop, PIM and retailers.</p><div class="mz-foot"><a class="mz-more" href="#cards">Explore DAM and integration</a></div></article>
+            <article class="mz-tile"><div class="mz-tile-media" style="display:grid;align-content:center;gap:12px;padding:14px;background:var(--mz-white)"><div style="display:flex;align-items:center;gap:10px;font-size:12px;font-weight:600;color:var(--mz-midnight)"><i style="width:28px;height:28px;flex:none;border-radius:var(--mz-radius-full);background:#D9CBB8"></i><span>SOFA_3S_114<br /><span class="mz-status" style="margin-top:4px;font-size:11px">Shared</span></span></div><div style="display:flex;align-items:center;gap:10px;font-size:12px;font-weight:600;color:var(--mz-midnight)"><i style="width:28px;height:28px;flex:none;border-radius:var(--mz-radius-full);background:#B9A48C"></i><span>ARMCHAIR_002<br /><span class="mz-status" style="margin-top:4px;font-size:11px">Live</span></span></div><div style="display:flex;align-items:center;gap:10px;font-size:12px;font-weight:600;color:var(--mz-midnight)"><i style="width:28px;height:28px;flex:none;border-radius:var(--mz-radius-full);background:#8C6E52"></i><span>TABLE_OAK_220<br /><span class="mz-status mz-status--neutral" style="margin-top:4px;font-size:11px">Exporting</span></span></div></div><h3>DAM and integration</h3><p>One library for every visual, delivered to your shop, PIM and retailers.</p><div class="mz-foot"><a class="mz-more" href="#cards">Explore DAM and integration</a></div></article>
           </div>
         </div>
 
@@ -1757,7 +1761,7 @@
       <div class="g-wrap">
         <p class="g-kicker">Components</p>
         <h2 id="forms-h">Forms</h2>
-        <p class="g-lead">The site's forms are third-party embeds, so Mazing has no form style of its own yet. These fields follow the system. Square corners match the buttons, labels sit above the field, and focus gets the orange outline.</p>
+        <p class="g-lead">The site's forms are third-party embeds, so Mazing has no form style of its own yet. These fields follow the system. The 12px corner matches the buttons, labels sit above the field, and focus gets the orange outline.</p>
         <div class="g-demo">
           <div class="g-demo-bar"><div class="g-demo-left"><span class="g-demo-name">Fields</span><span class="g-tag g-tag--proposed">Proposed</span></div><button class="g-copy" type="button" data-copy-demo><svg class="mz-icon" aria-hidden="true"><use href="#i-copy" /></svg>Copy HTML</button></div>
           <div class="g-stage" style="display:grid;grid-template-columns:repeat(auto-fit,minmax(260px,1fr));gap:24px;align-items:start">
@@ -1790,7 +1794,7 @@
         <div class="g-table-wrap"><table class="g-spec">
           <thead><tr><th>Part</th><th>Spec</th></tr></thead>
           <tbody>
-            <tr><td>Field</td><td>52px tall · 14 × 16 padding · 1px Steel border · square · 15px medium Midnight</td></tr>
+            <tr><td>Field</td><td>52px tall · 14 × 16 padding · 1px Steel border · 12px corners · 15px medium Midnight</td></tr>
             <tr><td>Label</td><td>14px semibold Midnight, 8px above the field</td></tr>
             <tr><td>Help and error</td><td>12px Steel, or 12px semibold Error with <code>aria-invalid</code></td></tr>
             <tr><td>Hover and focus</td><td>The border turns Midnight on hover. Keyboard focus adds the 2px orange outline.</td></tr>
@@ -1840,7 +1844,7 @@
       <div class="g-wrap">
         <p class="g-kicker">Components</p>
         <h2 id="carousel-h">Carousel controls</h2>
-        <p class="g-lead">Two controls, both square. Bars, where the active bar stretches and turns orange, and arrows with a counter, as used in customer proof.</p>
+        <p class="g-lead">There are two controls. Rounded bars, where the active bar stretches and turns orange, and arrows with a counter, as used in customer proof.</p>
         <div class="g-grid g-grid-2">
           <div class="g-demo" style="margin:0">
             <div class="g-demo-bar"><div class="g-demo-left"><span class="g-demo-name">Bars</span><span class="g-tag g-tag--site">On site</span></div><button class="g-copy" type="button" data-copy-demo><svg class="mz-icon" aria-hidden="true"><use href="#i-copy" /></svg>Copy HTML</button></div>
@@ -2032,7 +2036,7 @@
         <p class="g-lead">A practical order of work. The first column is a few days of CSS and copy changes. The last is where the website becomes one system, ready for the redesign.</p>
         <div class="g-grid g-grid-3" style="margin-top:20px">
           <div class="g-card"><span class="g-card-k">Now</span><h4>Quick fixes</h4>
-            <ul class="mz-checks" style="margin-top:12px"><li>Switch every orange to #C44500</li><li>Square corners on buttons and cards</li><li>Sentence-case every button label</li><li>Make the visible headline the H1</li><li>Translate leftover German strings</li></ul></div>
+            <ul class="mz-checks" style="margin-top:12px"><li>Switch every orange to #C44500</li><li>Use the 12px corner on every button, card and image</li><li>Sentence-case every button label</li><li>Make the visible headline the H1</li><li>Translate leftover German strings</li></ul></div>
           <div class="g-card"><span class="g-card-k">Next</span><h4>One brand</h4>
             <ul class="mz-checks" style="margin-top:12px"><li>Bring Mazing.World onto the same tokens, starting with sign-in</li><li>Load tokens.css site-wide and remove theme colours</li><li>Replace the PNG logo with the SVG</li><li>Self-host Montserrat</li><li>Ship the new header and footer</li></ul></div>
           <div class="g-card"><span class="g-card-k">Later</span><h4>One system</h4>
@@ -2060,7 +2064,7 @@
     </section>
 
     <footer class="g-foot">
-      <span>Mazing Design System · v1.1 · 21 December 2026</span>
+      <span>Mazing Design System · v1.2 · 21 December 2026</span>
       <span>Concept by <a href="https://robertriopel.ca/">Robert Riopel</a></span>
     </footer>
   </main>

@@ -1,4 +1,4 @@
-// Mazing motion · v1.1
+// Mazing motion · v1.2
 // The small helper behind the motion patterns in components.css: scroll reveals, image drift,
 // the header's scroll behaviour and the mobile menu. No dependencies. Pages work without it.
 // Prepared by Robert Riopel as a concept for Mazing GmbH.
