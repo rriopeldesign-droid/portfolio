@@ -1,61 +1,40 @@
 /*
-  Mazing design tokens
-  Documented from mazingxr.com/en (homepage, platform and book-a-demo pages) on 21 December 2026.
-  Values marked "proposed" are additions that close a gap the audit found; everything else is in use on the live site.
+  Mazing design tokens · v1.1
+  One orange, two navies, square corners and 90px between sections.
+  Values marked "proposed" are new. Everything else is in use on mazingxr.com today.
   Prepared by Robert Riopel as a concept for Mazing GmbH.
 */
 :root {
-  /* ---------- Colour: primary (the navy family) ---------- */
-  --mz-midnight: #030134;      /* dark sections, feature cards, icon tiles */
-  --mz-ink: #12123A;           /* headings and body copy on light */
-  --mz-navy: #101777;          /* the logo navy */
-  --mz-night: #0A0B2E;         /* footer, navigation labels */
+  /* ---------- Colour: primary (navy) ---------- */
+  --mz-midnight: #030134;      /* headings, text, dark sections, footer */
+  --mz-navy: #101777;          /* the logo and inline text links */
 
-  /* ---------- Colour: secondary (the orange family) ---------- */
-  --mz-orange: #E96B33;        /* primary buttons, pill dots, quote marks */
-  --mz-ember: #C9531F;         /* button hover, eyebrows and links on light */
-  --mz-apricot: #F5A36F;       /* eyebrows, links and icons on dark */
-  --mz-rust: #B7451A;          /* proposed: orange text and buttons that pass WCAG AA */
-  --mz-lambda-start: #F25A29;  /* logo gradient, lower left */
-  --mz-lambda-end: #F7931E;    /* logo gradient, apex */
+  /* ---------- Colour: secondary (the one orange) ---------- */
+  --mz-orange: #C44500;        /* proposed value: buttons, links, focus and small accents. 5.0:1 with white */
 
   /* ---------- Colour: tertiary (surfaces and lines) ---------- */
-  --mz-white: #FFFFFF;
-  --mz-linen: #F5F3EF;         /* alternating sections, tiles, trust cards */
-  --mz-oat: #F2F0EC;           /* image placeholders */
-  --mz-sand: #E6E1D8;          /* case-study image wells */
-  --mz-stone: #E4E0D8;         /* borders on linen and white chips */
-  --mz-mist: #F7F6FA;          /* rows inside white panels */
-  --mz-lilac: #EDECF6;         /* light badges */
-  --mz-line: #ECEAF2;          /* hairlines on white */
+  --mz-white: #FFFFFF;         /* default page background */
+  --mz-linen: #F5F3EF;         /* alternate sections and tiles */
+  --mz-line: #E4E0D8;          /* hairlines, card and chip borders */
 
   /* ---------- Colour: text ---------- */
-  --mz-text: var(--mz-ink);
-  --mz-slate: #4A4B63;         /* body copy, sub-headlines */
-  --mz-graphite: #3A3B57;      /* chip labels */
-  --mz-pewter: #55566E;        /* secondary labels */
-  --mz-steel: #6A7282;         /* muted captions */
-  --mz-lavender: #D6D5EA;      /* lead copy on dark */
-  --mz-haze: #C9C8E0;          /* body copy on dark */
-  --mz-dusk: #9F9EC0;          /* fine print on dark */
+  --mz-text: var(--mz-midnight);
+  --mz-slate: #4A4B63;         /* body copy on light */
+  --mz-steel: #64677B;         /* proposed value: captions, placeholders, field borders */
+  --mz-lavender: #D6D5EA;      /* body copy on dark */
 
   /* ---------- Colour: status ---------- */
-  --mz-success: #2E9E6A;       /* "live" dot */
-  --mz-success-text: #1E5C3E;
-  --mz-success-on-dark: #B8F0CF;
-  --mz-warning-text: #7A4A12;
-  --mz-danger: #C2362B;        /* proposed: errors, never seen on site */
-  --mz-danger-soft: #FBEAE8;   /* proposed */
+  --mz-success: #1E7A4F;       /* proposed value: done, live, approved */
+  --mz-error: #BE1E3C;         /* proposed: errors only */
 
-  /* ---------- Colour: on dark ---------- */
-  --mz-fill-dark: rgba(255, 255, 255, 0.05);
-  --mz-fill-dark-2: rgba(255, 255, 255, 0.08);
-  --mz-line-dark: rgba(255, 255, 255, 0.12);
-  --mz-line-dark-strong: rgba(255, 255, 255, 0.22);
-  --mz-orange-tint-dark: rgba(233, 107, 51, 0.16);
+  /* ---------- On dark (white at fixed opacities, not new colours) ---------- */
+  --mz-fill-dark: rgba(255, 255, 255, 0.06);
+  --mz-line-dark: rgba(255, 255, 255, 0.14);
+  --mz-line-dark-strong: rgba(255, 255, 255, 0.32);
 
   /* ---------- Gradients ---------- */
-  --mz-gradient-lambda: linear-gradient(32deg, var(--mz-lambda-start) 0%, var(--mz-lambda-end) 100%);
+  --mz-gradient-lambda: linear-gradient(32deg, #F25A29 0%, #F7931E 100%);  /* the logo's Λ only */
+  --mz-gradient-glow: radial-gradient(120% 90% at 85% 0%, rgba(196, 69, 0, 0.34), rgba(196, 69, 0, 0) 55%), var(--mz-midnight);  /* proposed: dark heroes */
 
   /* ---------- Typography ---------- */
   --mz-font: "Montserrat", "Helvetica Neue", Arial, sans-serif;
@@ -76,7 +55,7 @@
   --mz-fs-body-lg: 17px;
   --mz-fs-body: 15px;
   --mz-fs-small: 14px;
-  --mz-fs-eyebrow: 13px;
+  --mz-fs-label: 14px;         /* proposed: replaces the uppercase eyebrow */
   --mz-fs-caption: 12px;
   --mz-fs-micro: 11px;
 
@@ -87,10 +66,9 @@
   --mz-lh-relaxed: 1.65;
 
   --mz-ls-tight: -0.02em;      /* display and section headlines */
-  --mz-ls-button: 0.06em;      /* uppercase buttons */
-  --mz-ls-eyebrow: 0.1em;      /* uppercase eyebrows */
+  --mz-ls-button: 0.08em;      /* uppercase buttons, the only uppercase in the system */
 
-  /* ---------- Spacing (px scale seen on site) ---------- */
+  /* ---------- Spacing ---------- */
   --mz-space-4: 4px;
   --mz-space-8: 8px;
   --mz-space-12: 12px;
@@ -103,37 +81,43 @@
   --mz-space-48: 48px;
   --mz-space-64: 64px;
   --mz-space-80: 80px;
-  --mz-space-96: 96px;
-  --mz-space-112: 112px;
+  --mz-space-90: 90px;         /* proposed: section padding and desktop margins */
 
   /* ---------- Layout ---------- */
-  --mz-container: 1500px;
-  --mz-gutter: 90px;
-  --mz-gutter-mobile: 6vw;     /* the site uses an 88% wide container below 1000px */
-  --mz-section-y: 112px;
-  --mz-section-y-md: 80px;
-  --mz-section-y-sm: 56px;
-  --mz-header-h: 90px;
+  --mz-container: 1500px;      /* content stops growing here and centres */
+  --mz-section-y: 90px;        /* proposed: above and below every section, every page, every screen size */
+  --mz-margin: 90px;           /* desktop, 1200px and up, 12 columns */
+  --mz-margin-tablet: 48px;    /* proposed: 768 to 1199px, 8 columns */
+  --mz-margin-phone: 24px;     /* proposed: up to 767px, 4 columns */
+  --mz-gap: 20px;              /* between columns and cards */
+  --mz-gap-phone: 16px;
+  --mz-header-h: 72px;         /* proposed: the same on every screen size */
 
   /* ---------- Radius ---------- */
-  --mz-radius-xs: 2px;         /* buttons, pills, badges, tags */
-  --mz-radius-sm: 6px;         /* media inside tiles */
-  --mz-radius-md: 8px;         /* case cards, rows, icon tiles */
-  --mz-radius-lg: 10px;        /* cards, feature panels, choice cards */
-  --mz-radius-xl: 12px;        /* large wrappers */
-  --mz-radius-chip: 20px;      /* integration chips */
-  --mz-radius-full: 999px;     /* dots, carousel indicators */
+  --mz-radius: 0;              /* proposed: every corner is square */
+  --mz-radius-round: 50%;      /* radio buttons only */
 
   /* ---------- Elevation ---------- */
-  --mz-shadow-xs: 0 1px 2px rgba(3, 1, 52, 0.06);
-  --mz-shadow-md: 0 4px 12px rgba(0, 0, 0, 0.2);
+  --mz-shadow-sm: 0 1px 2px rgba(3, 1, 52, 0.06);
+  --mz-shadow-md: 0 6px 16px rgba(3, 1, 52, 0.12);
   --mz-shadow-lg: 0 18px 40px rgba(3, 1, 52, 0.18);
-  --mz-ring: 0 0 0 1px rgba(0, 0, 0, 0.08);
-  --mz-focus: 0 0 0 3px rgba(233, 107, 51, 0.45);   /* proposed */
+  --mz-focus: 2px solid var(--mz-orange);   /* proposed: keyboard focus outline */
+  --mz-focus-offset: 2px;
 
   /* ---------- Motion ---------- */
-  --mz-dur-fast: 150ms;        /* proposed */
-  --mz-dur: 200ms;             /* in use: button background */
-  --mz-dur-slow: 320ms;        /* proposed */
-  --mz-ease: cubic-bezier(0.2, 0.7, 0.2, 1);
+  --mz-dur-instant: 100ms;     /* press feedback */
+  --mz-dur-fast: 160ms;        /* colour on small controls */
+  --mz-dur-base: 240ms;        /* hovers, underlines, menus */
+  --mz-dur-slow: 400ms;        /* button fills, the header, sheets */
+  --mz-dur-reveal: 720ms;      /* scroll reveals, entrances, image zoom */
+  --mz-ease-out: cubic-bezier(0.16, 1, 0.3, 1);      /* arrive and settle: the default */
+  --mz-ease-in-out: cubic-bezier(0.65, 0, 0.35, 1);  /* move between two places on screen */
+  --mz-ease-in: cubic-bezier(0.55, 0, 1, 0.45);      /* leave */
+  --mz-move-xs: 4px;           /* arrow nudges */
+  --mz-move-sm: 8px;           /* menus, sheets, quote changes */
+  --mz-move-md: 24px;          /* scroll reveals */
+  --mz-parallax: 32px;         /* the most an image drifts while scrolling */
+  --mz-stagger: 80ms;          /* between items revealed together, six at most */
+  --mz-press: 0.98;            /* scale while pressed */
+  --mz-zoom: 1.04;             /* image scale on hover */
 }

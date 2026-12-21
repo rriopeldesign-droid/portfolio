@@ -32,8 +32,13 @@
     if (demoBtn) {
       const stage = demoBtn.closest('.g-demo').querySelector('.g-stage');
       const clone = stage.cloneNode(true);
-      clone.querySelectorAll('[data-fit]').forEach((el) => { el.removeAttribute('style'); el.removeAttribute('data-fit'); });
-      const html = clone.innerHTML.replace(/^\n+|\s+$/g, '');
+      clone.querySelectorAll('.g-fit').forEach((el) => el.replaceWith(...el.childNodes));
+      clone.querySelectorAll('.is-in, .mz-reset, .is-scrolled, .is-hidden').forEach((el) => el.classList.remove('is-in', 'mz-reset', 'is-scrolled', 'is-hidden'));
+      clone.querySelectorAll('[data-mz-reveal-item], [data-mz-parallax]').forEach((el) => {
+        el.style.removeProperty('--mz-i'); el.style.removeProperty('--mz-p');
+        if (!el.getAttribute('style')) el.removeAttribute('style');
+      });
+      const html = clone.innerHTML.replace(/^(?:[ \t]*\n)+|\s+$/g, '');
       const indent = (html.match(/^[ \t]*(?=\S)/m) || [''])[0].length;
       const clean = html.split('\n').map((l) => l.slice(Math.min(indent, l.search(/\S|$/)))).join('\n');
       copy(clean, 'HTML copied');
@@ -101,20 +106,71 @@
   window.addEventListener('scroll', () => { if (!ticking) { ticking = true; requestAnimationFrame(() => { spy(); ticking = false; }); } }, { passive: true });
   spy();
 
-  // ---------- Testimonial carousel demo ----------
-  $$('[data-carousel]').forEach((root) => {
-    const slides = $$('[data-slide]', root);
+  // ---------- Customer proof: each logo is a tab that opens its quote ----------
+  $$('[data-proof]').forEach((root) => {
+    const tabs = $$('[role="tab"]', root);
+    const panels = tabs.map((t) => document.getElementById(t.getAttribute('aria-controls')));
     const counter = $('.mz-counter', root);
-    let i = 0;
-    const show = (n) => {
-      i = (n + slides.length) % slides.length;
-      slides.forEach((s, k) => { s.hidden = k !== i; });
-      if (counter) counter.textContent = `${i + 1} / ${slides.length}`;
+    let i = Math.max(0, tabs.findIndex((t) => t.getAttribute('aria-selected') === 'true'));
+    const show = (n, focus) => {
+      i = (n + tabs.length) % tabs.length;
+      tabs.forEach((t, k) => {
+        const on = k === i;
+        t.setAttribute('aria-selected', String(on));
+        t.tabIndex = on ? 0 : -1;
+        if (panels[k]) panels[k].hidden = !on;
+      });
+      if (counter) counter.textContent = `${i + 1} / ${tabs.length}`;
+      if (focus) tabs[i].focus();
     };
+    tabs.forEach((t, k) => t.addEventListener('click', () => show(k)));
+    $('[role="tablist"]', root)?.addEventListener('keydown', (e) => {
+      const to = { ArrowRight: i + 1, ArrowLeft: i - 1, Home: 0, End: tabs.length - 1 }[e.key];
+      if (to === undefined) return;
+      e.preventDefault();
+      show(to, true);
+    });
     $('[data-prev]', root)?.addEventListener('click', () => show(i - 1));
     $('[data-next]', root)?.addEventListener('click', () => show(i + 1));
-    show(0);
+    show(i);
   });
+
+  // ---------- Links inside demos are examples, so they never move the page ----------
+  document.addEventListener('click', (e) => {
+    if (e.target.closest('.g-stage a[href^="#"]')) e.preventDefault();
+  });
+
+  // ---------- Motion demos: play the duration and easing tracks, replay reveals ----------
+  document.addEventListener('click', (e) => {
+    const play = e.target.closest('[data-play]');
+    if (play) {
+      const stage = play.closest('.g-demo').querySelector('.g-stage');
+      stage.classList.add('g-snap');
+      stage.classList.remove('is-playing');
+      void stage.offsetWidth;
+      stage.classList.remove('g-snap');
+      stage.classList.add('is-playing');
+      return;
+    }
+    const again = e.target.closest('[data-replay]');
+    if (again && window.MazingMotion) {
+      const target = document.getElementById(again.dataset.replay);
+      if (!target) return;
+      if (target.hasAttribute('data-mz-scroll-root')) target.scrollTo({ top: 0, behavior: 'instant' });
+      window.MazingMotion.replay(target);
+    }
+  });
+  // Demos that scroll inside their own frame start their reveals when the frame first comes into view.
+  if (window.MazingMotion && 'IntersectionObserver' in window) {
+    const firstView = new IntersectionObserver((entries) => {
+      entries.forEach((en) => {
+        if (!en.isIntersecting) return;
+        firstView.unobserve(en.target);
+        window.MazingMotion.replay(en.target);
+      });
+    }, { threshold: 0.3 });
+    $$('[data-mz-scroll-root]').forEach((el) => firstView.observe(el));
+  }
 
   // ---------- Dots demo ----------
   $$('.mz-dots').forEach((dots) => {
@@ -143,18 +199,14 @@
       $$('pre', code).forEach((p) => { p.hidden = p.id !== b.getAttribute('aria-controls'); });
     });
   });
-  // ---------- Wide demos (the site header) scale down to fit their frame ----------
-  const fitTargets = $$('.g-stage .mz-header');
+  // ---------- Wide demos (the desktop header) render at a desktop width and scale down to fit ----------
+  const fitTargets = $$('[data-fit-width]');
   const fit = () => fitTargets.forEach((el) => {
-    el.setAttribute('data-fit', '');
-    el.style.zoom = '1';
-    el.style.width = 'max-content';
-    const natural = el.getBoundingClientRect().width;
+    const w = parseFloat(el.dataset.fitWidth);
     const box = getComputedStyle(el.parentElement);
     const room = el.parentElement.clientWidth - parseFloat(box.paddingLeft) - parseFloat(box.paddingRight);
-    const z = Math.min(1, room / natural);
-    el.style.zoom = String(z);
-    if (z === 1) el.style.width = '';
+    el.style.width = `${Math.max(w, room)}px`;
+    el.style.zoom = String(Math.min(1, room / w));
   });
   if (fitTargets.length) {
     let raf = 0;
@@ -188,11 +240,11 @@
         const groupOf = (n) => {
           if (/^(font|weight|fs|lh|ls)(-|$)/.test(n)) return 'typography';
           if (/^space-/.test(n)) return 'spacing';
-          if (/^(container|gutter|section-y|header-h)/.test(n)) return 'layout';
-          if (/^radius-/.test(n)) return 'radius';
-          if (/^(shadow|ring|focus)/.test(n)) return 'elevation';
-          if (/^(dur|ease)/.test(n)) return 'motion';
-          if (/^(gradient|lambda)/.test(n)) return 'gradient';
+          if (/^(container|margin|gap|section-y|header-h)/.test(n)) return 'layout';
+          if (/^radius/.test(n)) return 'radius';
+          if (/^(shadow|focus)/.test(n)) return 'elevation';
+          if (/^(dur|ease|move|parallax|stagger|press|zoom)/.test(n)) return 'motion';
+          if (/^gradient/.test(n)) return 'gradient';
           return 'color';
         };
         const flat = {};
