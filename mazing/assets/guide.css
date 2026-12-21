@@ -452,6 +452,7 @@ code, .g-mono { font-family: var(--mz-font-mono); font-size: 0.86em; }
   .g-menu-btn { display: inline-flex; }
   .g-tabs { display: none; }
   .g-side-site { display: flex; align-items: center; justify-content: space-between; min-height: 48px; margin-bottom: 16px; padding: 0 14px; border-radius: var(--mz-radius); background: var(--mz-midnight); color: var(--mz-white); font-size: 14px; font-weight: 600; text-decoration: none; }
+  .g-side-site:has(+ .g-side-site) { margin-bottom: 8px; }
   .g-side { position: fixed; z-index: 45; top: 64px; left: 0; width: min(320px, 86vw); height: calc(100vh - 64px); transform: translateX(-100%); visibility: hidden; transition: transform var(--mz-dur-slow) var(--mz-ease-out), visibility 0s linear var(--mz-dur-slow); }
   .g-side.is-open { transform: none; visibility: visible; box-shadow: var(--mz-shadow-lg); transition: transform var(--mz-dur-slow) var(--mz-ease-out); }
   .g-scrim { display: block; position: fixed; inset: 64px 0 0; z-index: 44; background: rgba(3, 1, 52, 0.35); opacity: 0; pointer-events: none; transition: opacity var(--mz-dur-slow) var(--mz-ease-out); }

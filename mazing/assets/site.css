@@ -262,7 +262,7 @@ main :is(.mz-h2, h3), .w-cta .mz-display { text-wrap: balance; }
 }
 /* ---------- Phone ---------- */
 @media (max-width: 767px) {
-  .w-concept p { display: none; }
+  .w-concept p, .w-wide { display: none; }
   .w-concept { justify-content: center; }
   .w-sec { padding-inline: var(--mz-margin-phone); }
   .w-split { grid-template-columns: 1fr; margin-bottom: 36px; }
@@ -301,4 +301,10 @@ main :is(.mz-h2, h3), .w-cta .mz-display { text-wrap: balance; }
 @media (prefers-reduced-motion: reduce) {
   .r-scan-play { display: none; }
   .r-stage *, .w-drop, .w-toast { transition-duration: 1ms !important; }
+}
+/* The three tabs stay on one line on the narrowest phones */
+@media (max-width: 359px) {
+  .w-concept { padding: 0 12px; font-size: 12px; }
+  .w-concept nav { gap: 14px; }
+  .w-concept a { white-space: nowrap; }
 }
