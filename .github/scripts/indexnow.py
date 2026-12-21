@@ -32,8 +32,8 @@ def changed_files(before, after):
 
 
 def to_url(path):
-    # planned/ is an unlisted concept page: never announce it
-    if path in SKIP or path.startswith((".github/", "src/", "node_modules/", "planned/")):
+    # mazing/ is an unlisted client concept: never announce it
+    if path in SKIP or path.startswith((".github/", "src/", "node_modules/", "mazing/")):
         return None
     if path in ("llms.txt", "llms-full.txt"):
         return f"{SITE}/{path}"
