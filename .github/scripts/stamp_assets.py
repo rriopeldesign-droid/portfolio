@@ -9,6 +9,7 @@ A file that did not change keeps its URL, so its cache still holds.
 It runs on the assembled _site folder only. The committed pages stay as they are, so a CSS change
 does not mark every page as updated in the sitemap or announce them all to search engines.
 URLs that already carry a query (the homepage's forest files, stamped by build-home) are left alone.
+The unlisted /mazing/ concept keeps its own files in /mazing/assets/, so those are versioned too.
 """
 import hashlib
 import pathlib
@@ -16,7 +17,7 @@ import re
 import sys
 
 root = pathlib.Path(sys.argv[1] if len(sys.argv) > 1 else "_site")
-ASSET = re.compile(r'((?:href|src)=")(/(?:css|js)/[^"?#]+\.(?:css|js))(")')
+ASSET = re.compile(r'((?:href|src)=")(/(?:css|js|mazing/assets)/[^"?#]+\.(?:css|js))(")')
 versions = {}
 
 
