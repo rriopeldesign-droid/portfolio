@@ -1,6 +1,6 @@
 // world.js: builds the forest. A 2.5D diorama: painted cutouts standing at depth,
 // a path that winds between them, lanterns, landmarks, and things that watch.
-import { Vec3, Vec4, Mesh, Geometry, Material, plane } from "./gl.js";
+import { Vec3, Vec4, Mesh, Geometry, Material, plane, trimmed } from "./gl.js";
 import { makeRng, paintBoard } from "./paint.js"; // every other painter lives in the worker bundle
 import * as S from "./shaders.js";
 
@@ -103,7 +103,7 @@ const paintUrl = new URL("./forest-paint.js", import.meta.url);
 paintUrl.search = new URL(import.meta.url).search; // the same version stamp as this bundle, so an older cached worker is never mixed in
 function paintInWorkers(jobs, onEach) {
   if (!jobs.length || typeof Worker === "undefined" || typeof OffscreenCanvas === "undefined") return Promise.reject();
-  const count = Math.max(1, Math.min(3, (navigator.hardwareConcurrency || 2) - 1));
+  const cores = navigator.hardwareConcurrency || 2, count = Math.max(1, Math.min(cores >= 8 ? 5 : 3, cores - 1));
   return new Promise((resolve, reject) => {
     const out = new Array(jobs.length);
     const workers = [];
@@ -145,8 +145,9 @@ export async function buildWorld({ quality = 1, onProgress = () => {}, note = ()
   const common = {
     uTime: { value: 0 },
     uLights: { value: Array.from({ length: S.MAX_LIGHTS }, () => new Vec4()) },
-    uLightN: { value: 0 },
+    uLit: { value: 0 },
     uNoise: { value: null },
+    uSkins: { value: null },
     uWarm: { value: C.warm },
     uGlow: { value: C.glow },
     uFog: { value: NOW.fog },
@@ -164,8 +165,15 @@ export async function buildWorld({ quality = 1, onProgress = () => {}, note = ()
   };
 
   // ── Paint every texture, yielding between each so the page stays responsive ──
+  const tile = quality < 1 ? 512 : 1024;
   const specs = {
     noise: ["paintNoise", 137, { W: 512 }],
+    // Close-up surfaces, which tile (tiles.js)
+    path: ["paintPath", 151, { S: tile }],
+    floor: ["paintFloor", 152, { S: tile }],
+    bark: ["paintBark", 153, { S: tile / 2 }],
+    stone: ["paintStone", 154, { S: tile / 2 }],
+    leaves: ["paintLeaves", 155, { S: tile / 2 }],
     gnarledA: ["paintGnarled", 11, { W: q(1024), H: q(1536), glow: 0.55 }],
     gnarledB: ["paintGnarled", 29, { W: q(1024), H: q(1536), glow: 0.3 }],
     // The same tree with something looking out of its hollow; only planted deep in the forest
@@ -178,21 +186,24 @@ export async function buildWorld({ quality = 1, onProgress = () => {}, note = ()
     cedarC: ["paintCedar", 23, { W: q(512), H: q(1280) }],
     deadA: ["paintDead", 31, { W: q(768), H: q(1280) }],
     deadB: ["paintDead", 61, { W: q(640), H: q(1152) }],
-    fernA: ["paintFern", 3, { W: q(512), H: q(384) }],
-    fernB: ["paintFern", 9, { W: q(512), H: q(384), glow: 1 }],
-    grassA: ["paintGrass", 7, { W: q(1024), H: q(256) }],
-    grassB: ["paintGrass", 13, { W: q(1024), H: q(256), spores: 0.06 }],
+    fernA: ["paintFern", 3, { W: q(1024), H: q(768) }],
+    fernB: ["paintFern", 9, { W: q(1024), H: q(768), glow: 1 }],
+    grassA: ["paintGrass", 7, { W: q(2048), H: q(512) }],
+    grassB: ["paintGrass", 13, { W: q(2048), H: q(512), spores: 0.06 }],
+    tuftA: ["paintTuft", 19, { W: q(512), H: q(384) }],
+    tuftB: ["paintTuft", 103, { W: q(512), H: q(384) }],
+    fungi: ["paintFungi", 107, { W: q(512), H: q(320) }],
     rocksA: ["paintRocks", 21, { W: q(768), H: q(384) }],
     rocksB: ["paintRocks", 37, { W: q(768), H: q(384), moss: 0.8 }],
     signpost: ["paintSignpost", 41, { W: q(640), H: q(1024) }],
     cabin: ["paintCabin", 43, { W: q(1024), H: q(896) }],
-    lookout: ["paintLookout", 53, { W: q(1280), H: q(896) }],
+    lookout: ["paintLookout", 53, { W: q(1408), H: q(1152) }],
     sapling: ["paintSapling", 59, { W: q(512), H: q(768) }],
     figure: ["paintFigure", 67, { W: q(448), H: q(1536) }],
     hand: ["paintHand", 71, { W: q(640), H: q(384) }],
     post: ["paintLanternPost", 73, { W: q(320), H: q(896) }],
     waypost: ["paintWaypost", 79, { W: q(512), H: q(1024) }],
-    campfire: ["paintCampfire", 89, { W: q(640), H: q(256) }],
+    campfire: ["paintCampfire", 89, { W: q(1024), H: q(512) }],
     hollow: ["paintHollow", 113, { W: q(1024), H: q(640) }],
     saucer: ["paintSaucer", 127, { W: q(512), H: q(320) }],
   };
@@ -225,6 +236,14 @@ export async function buildWorld({ quality = 1, onProgress = () => {}, note = ()
   console.info(`[forest] painted ${keys.length} textures in ${Math.round(performance.now() - tPaint)}ms${remote ? " (workers)" : ""}`);
 
   const noise = common.uNoise.value = { w: packs.noise.w, h: packs.noise.h, data: packs.noise.data, repeat: true };
+  // Surfaces of one size go to the GPU as one stack
+  const stack = (names, aniso) => {
+    const { w, h } = packs[names[0]], data = new Uint8Array(w * h * 4 * names.length);
+    names.forEach((k, i) => { data.set(packs[k].data, i * w * h * 4); delete packs[k]; });
+    return { w, h, data, layers: names.length, repeat: true, aniso };
+  };
+  const earth = stack(["path", "floor"], 4);
+  const skins = common.uSkins.value = stack(["bark", "stone", "leaves"], 4);
 
   // ── Cutout groups: one instanced mesh per texture ──
   const groups = {};
@@ -364,8 +383,9 @@ export async function buildWorld({ quality = 1, onProgress = () => {}, note = ()
   for (let z = -1; z > -150; z -= 7.6) {
     // Leave room at the waypost (it has its own lantern) and around the sapling
     if (Math.abs(z - WAYPOST.z) < 3.5 || Math.abs(z + 79) < 3.5 || z < -140) { lside = -lside; continue; } // the fire lights the end
-    // The lantern that would stand in front of the signpost steps just behind it instead, and lights its boards
-    const lz = Math.abs(z + 126) < 3.5 ? -127.6 : z;
+    // The lantern that would stand in front of the signpost steps just behind it instead, and lights its boards,
+    // and the one that would hang in the walker's face at the lookout stands just short of it.
+    const lz = Math.abs(z + 126) < 3.5 ? -127.6 : Math.abs(z + 16.2) < 1 ? -13.3 : z;
     const dx = 2.3 * lside; // far enough out that the lantern on its arm hangs at the path edge, not over it
     const item = place("post", at(dx, lz), 0, lz, 2.9, { flip: -lside, sway: 0.15, glow: 0, shade: 1, rim: 0.4 });
     const pos = anchorPos(item, "lantern");
@@ -375,7 +395,7 @@ export async function buildWorld({ quality = 1, onProgress = () => {}, note = ()
   }
 
   // The lookout (about), the first stop past the arrival
-  place("lookout", at(8.5, -24), 0, -24, 3.1, { flip: -1, sway: 0, glow: 1 });
+  place("lookout", at(8.5, -24), 0, -24, 3.9, { flip: -1, sway: 0, glow: 1 });
 
   // The grove: one tree per project, its height grown from its impact
   const trees = {};
@@ -431,7 +451,7 @@ export async function buildWorld({ quality = 1, onProgress = () => {}, note = ()
 
   // The campfire at the end of the path
   const fireX = at(0.6, -150);
-  place("campfire", fireX, 0, -150, 0.85, { flip: 1, sway: 0, shade: 1, emit: 1 });
+  place("campfire", fireX, 0, -150, 1.06, { flip: 1, sway: 0, shade: 1, emit: 1 });
   place("rocksA", fireX - 2.6, 0, -149.2, 0.9, { flip: 1 });
   place("rocksB", fireX + 2.8, 0, -150.6, 1.0, { flip: -1 });
   const fireLight = addLight(new Vec3(fireX, 0.9, -149.6), 4.6, { ignite: -150 + 30, flick: 2.2 });
@@ -439,8 +459,8 @@ export async function buildWorld({ quality = 1, onProgress = () => {}, note = ()
   const flame = add(new Mesh(standing, new Material({
     uniforms: { uTime: common.uTime, uWarm: { value: C.warm }, uEmber: { value: C.ember }, uFire: { value: 0 } }, vert: S.flameVert, frag: S.flameFrag, blend: "add",
   }), 6));
-  flame.position.set(fireX, 0.18, -149.95);
-  flame.scale.set(1.3, 1.7, 1);
+  flame.position.set(fireX, 0.12, -149.95);
+  flame.scale.set(1.5, 1.75, 1);
   facers.push(flame);
 
   // Something tall between the trees, across the path from the cabin. Look again and it is gone.
@@ -479,6 +499,20 @@ export async function buildWorld({ quality = 1, onProgress = () => {}, note = ()
     }
   }
 
+  // Tufts of grass along the ragged edge of the path, and mushrooms among them once the light goes
+  for (let z = 21; z > -166; z -= X(0.7, 1.5)) {
+    for (const side of [-1, 1]) {
+      if (xr() < 0.22) continue;
+      const zz = z + X(-0.3, 0.3);
+      place(xr() < 0.5 ? "tuftA" : "tuftB", at(side * X(1.15, 2.1), zz), -0.01, zz, X(0.2, 0.46), own({ rim: 0.45, sway: 1.6 }));
+    }
+  }
+  for (let z = -34; z > -166; z -= X(3.5, 8)) {
+    const side = xr() < 0.5 ? -1 : 1, zz = z, x = at(side * X(1.5, 3.4), zz);
+    if (Math.abs(zz + 79) < 3 || Math.abs(zz + 150) < 4) continue; // the sapling and the fire keep their clearings
+    place("fungi", x, -0.01, zz, X(0.2, 0.42), own({ glow: 1.2, rim: 0.5, sway: 0 }));
+  }
+
   // The saucer: only there for those who leave the path, and only behind them.
   const UFO = { dx: -3.6, z: 19.5, y: 2.7 };
   const saucer = place("saucer", at(UFO.dx, UFO.z), UFO.y, UFO.z, 0.95, { flip: 1, sway: 0, shade: 1, seed: 0.81, emit: 0, glow: 1.6, rim: 1, opacity: 0 });
@@ -503,7 +537,6 @@ export async function buildWorld({ quality = 1, onProgress = () => {}, note = ()
   }
 
   // ── Build the instanced meshes ──
-  const cutout = plane(0.5, 6);
   const writeItem = (it) => {
     // Column-major: scale on the diagonal, position in the last column
     const m = it.g.matrix.data, o = it.index * 16;
@@ -519,8 +552,8 @@ export async function buildWorld({ quality = 1, onProgress = () => {}, note = ()
       g.a1.data.set([it.shade, it.seed, it.sway, it.emit], i * 4);
       g.a2.data.set([it.opacity, it.flip, it.glow, it.rim], i * 4);
     });
-    const mesh = add(new Mesh(cutout.extend({ instanceMatrix: g.matrix, aP1: g.a1, aP2: g.a2 }, n), new Material({
-      uniforms: { ...common, map: { value: g.tex }, uRimPx: { value: g.rimPx }, uBase: { value: NOW.base }, uMoon: { value: NOW.moon } },
+    const mesh = add(new Mesh(trimmed(g.pk.hull).extend({ instanceMatrix: g.matrix, aP1: g.a1, aP2: g.a2 }, n), new Material({
+      uniforms: { ...common, map: { value: g.tex }, uRimPx: { value: g.rimPx }, uSkin: { value: g.pk.skin || 0 }, uBase: { value: NOW.base }, uMoon: { value: NOW.moon } },
       vert: S.cutoutVert, frag: S.cutoutFrag, cutout: true,
     })));
     mesh.cull = false;
@@ -548,7 +581,7 @@ export async function buildWorld({ quality = 1, onProgress = () => {}, note = ()
   const ground = add(new Mesh(new Geometry({
     position: { data: new Float32Array([-130, 0, -240, -130, 0, 60, 130, 0, -240, 130, 0, 60]), size: 3 },
   }, { index: { data: new Uint16Array([0, 1, 2, 1, 3, 2]) }, count: 6 }), new Material({
-    uniforms: { ...common, uGround: { value: NOW.ground }, uPath: { value: NOW.path }, uMoon: { value: NOW.moon } }, vert: S.groundVert, frag: S.groundFrag,
+    uniforms: { ...common, uEarth: { value: earth }, uGround: { value: NOW.ground }, uPath: { value: NOW.path }, uMoon: { value: NOW.moon } }, vert: S.groundVert, frag: S.groundFrag,
   }), 5));
   ground.cull = false;
 
@@ -709,23 +742,24 @@ export async function buildWorld({ quality = 1, onProgress = () => {}, note = ()
       const d = Math.max(0, camZ - flame.position.z);
       flame.material.uniforms.uFire.value = fireLight.lit * Math.exp(-Math.pow(d * NOW.density * 0.8, 2));
     }
-    // Pick the eight lights that matter most to the view: near a point a few steps ahead, and in reach
+    // Pick the lights that matter most to the view: near a point a few steps ahead, in reach, and not too faint
     ranked.length = 0;
     tmp.set(cam.position.x - cam.world[8] * 7, cam.position.y, cam.position.z - cam.world[10] * 7);
     for (const l of lights) {
       l.far = l.pos.distanceToSquared(tmp);
       // Lights behind the walker give way to the ones in view
       if ((l.pos.x - cam.position.x) * cam.world[8] + (l.pos.z - cam.position.z) * cam.world[10] > 4) l.far += 500;
-      if (Math.abs(l.now) > 0.01 && l.far < 1300) ranked.push(l);
+      l.far /= Math.sqrt(Math.min(1, Math.abs(l.now) + 0.001));
+      if (l.now && l.far < 1300) ranked.push(l);
     }
     ranked.sort((a, b) => a.far - b.far);
+    common.uLit.value = ranked.length ? 1 : 0;
     // Each fades out before it loses its place, so none of them ever pops
     const limit = Math.min(1300, ranked[S.MAX_LIGHTS]?.far ?? 1300);
     for (let i = 0; i < S.MAX_LIGHTS; i++) {
       const l = ranked[i];
       if (l) lightSlots[i].set(l.pos.x, l.pos.y, l.pos.z, l.now * sm(0, 0.25, 1 - l.far / limit)); else lightSlots[i].set(0, -100, 0, 0);
     }
-    common.uLightN.value = Math.min(ranked.length, S.MAX_LIGHTS);
 
     // The sky is drawn by true view direction, so it needs the camera's exact frame
     const e = cam.world, ty = Math.tan((cam.fov * Math.PI) / 360);
@@ -880,7 +914,7 @@ export async function buildWorld({ quality = 1, onProgress = () => {}, note = ()
 
   return {
     scene, update, look,
-    textures: [noise, ...Object.values(groups).map((g) => g.tex)],
+    textures: [noise, earth, skins, ...Object.values(groups).map((g) => g.tex)],
     // Which board (if any) sits under a screen point; used for taps
     pick(x, y) {
       return grove.find((b) => b.lit > 0.5 && b.rect && x > b.rect.x0 && x < b.rect.x1 && y > b.rect.y0 && y < b.rect.y1)

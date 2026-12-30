@@ -165,15 +165,15 @@
 
     <div class="article-body mt-14">
 <p>I rebuilt my portfolio, and it walks you through a forest.</p>
-<p>Scroll the <a href="/">homepage</a> and you walk a path from a golden afternoon into night. Each stop on the path is a section of the page: what I do, the work, DateNight, the tools I build, a little about me, and a campfire at the end where you can say hello. It started out on three.js. In December 2026 I replaced that with a small WebGL2 renderer that only does what this forest needs, which made the download about four times smaller. The rest of the site is plain HTML.</p>
+<p>Scroll the <a href="/">homepage</a> and you walk a path from a golden afternoon into night. Each stop on the path is a section of the page: what I do, the work, DateNight, the tools I build, a little about me, and a campfire at the end where you can say hello. It started out on three.js. In December 2026 I replaced that with a small WebGL2 renderer that only does what this forest needs, which made the download about three times smaller. The rest of the site is plain HTML.</p>
 <p>I wanted the first page to be memorable and every other page to be calm and easy to read. So the forest lives only on the homepage. Every case study is a plain, light page.</p>
 
 <h2>No texture files</h2>
-<p>Every tree, root, lantern and creature is drawn with Canvas 2D when the page loads. There are 18 painters: old broadleaf trees, cedars, dead trees, ferns, grass, rocks, a signpost, a cabin, a lookout, a sapling, lantern posts, a waypost, a campfire, and a few things I won&rsquo;t spoil. Each painter takes a seed, so the same seed paints the same tree on every visit, and the forest is planted from a seeded random stream too. It grows the same way every time.</p>
-<p>Each painter draws four greyscale layers and packs them into one RGBA texture:</p>
+<p>Every tree, root, lantern and creature is drawn with Canvas 2D when the page loads. There are 25 painters. Twenty draw things: old broadleaf trees, cedars, dead trees, ferns, grass, mushrooms, rocks, a signpost, a cabin, a lookout, a sapling, lantern posts, a waypost, a campfire, and a few things I won&rsquo;t spoil. The other five draw the surfaces you see up close, which are the path, the forest floor, bark, stone and leaves. Each painter takes a seed, so the same seed paints the same tree on every visit, and the forest is planted from a seeded random stream too. It grows the same way every time.</p>
+<p>Each painter of things draws four greyscale layers and packs them into one RGBA texture:</p>
 <ul class="layers" aria-label="The four layers in every texture">
   <li><b><i style="background:#f5f0eb;border:1px solid #d2d3c8"></i>A &middot; Mask</b>The silhouette itself.</li>
-  <li><b><i style="background:#feb192"></i>R &middot; Warm</b>Parts that glow peach: lantern paper, cabin windows, embers.</li>
+  <li><b><i style="background:#feb192"></i>R &middot; Warm</b>Parts that glow peach: lantern paper, cabin windows, embers. Trees, plants and rocks have no lamp in them, so theirs says which surface to wear and which way it leans.</li>
   <li><b><i style="background:#01b36c"></i>G &middot; Glow</b>Parts that glow green: fungi, root veins, eyes, spores.</li>
   <li><b><i style="background:#55615b"></i>B &middot; Detail</b>Bark cracks, hollows and wood grain. The shader darkens these.</li>
 </ul>
@@ -184,7 +184,7 @@ out[dst + x]     = Math.min(R[src + x + 3], a); <span class="c">// warm</span>
 out[dst + x + 1] = Math.min(G[src + x + 3], a); <span class="c">// glow</span>
 out[dst + x + 2] = D[src + x + 3];              <span class="c">// detail</span>
 out[dst + x + 3] = a;                           <span class="c">// mask</span></code></pre>
-<p>Painting 30-odd textures takes a moment, so it runs in background workers with <code>OffscreenCanvas</code>, and the page stays smooth while the forest is made. The arrow boards on the waypost are the exception. They carry words, so they wait for the page&rsquo;s fonts and are painted on the page itself.</p>
+<p>Painting 40-odd textures takes a moment, so it runs in background workers with <code>OffscreenCanvas</code>, and the page stays smooth while the forest is made. The arrow boards on the waypost are the exception. They carry words, so they wait for the page&rsquo;s fonts and are painted on the page itself.</p>
 
 <h2>A 2.5D diorama</h2>
 <p>The forest is painted cutouts standing on flat planes, like a stage set. There&rsquo;s one instanced mesh per texture, so every tree that shares a texture is drawn in a single call. The cutouts stand in three bands: giants beside the path, a middle band, and fog silhouettes far back. Each one sways a little from the top, at its own rhythm.</p>
@@ -213,7 +213,7 @@ out[dst + x + 3] = a;                           <span class="c">// mask</span></
   <li><strong>You can opt out.</strong> &ldquo;Skip the walk&rdquo; stops rendering, and the page remembers the choice.</li>
   <li><strong>Words first.</strong> The scene starts loading only after the text has painted. Until it&rsquo;s ready, you see a still of the same view.</li>
   <li><strong>No big first frame.</strong> Shaders compile in the background where the browser supports it, and textures go to the GPU a couple at a time.</li>
-  <li><strong>Small for what it is.</strong> The whole forest is about 40 KB of code, gzipped.</li>
+  <li><strong>Small for what it is.</strong> The whole forest is about 50 KB of code, gzipped.</li>
 </ul>
 <p>The homepage also comes in German and French. All three are generated from one template, so the forest is the same in every language.</p>
 

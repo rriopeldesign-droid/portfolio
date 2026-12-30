@@ -93,6 +93,21 @@ export function plane(lift = 0, rows = 1) {
     { index: { data: new Uint16Array(idx) }, count: idx.length, midY: lift });
 }
 
+// The same plane, standing, cut in close around a drawing. hull: its [left, right] at each height, bottom to top, 0 to 1.
+export function trimmed(hull) {
+  const n = hull.length, pos = [], uv = [], idx = [], spare = 0.012; // a little room for the soft edge
+  for (let i = 0; i <= n; i++) {
+    // Each corner clears the steps above and below it
+    const a = hull[Math.max(0, i - 1)], b = hull[Math.min(n - 1, i)];
+    const l = Math.max(0, Math.min(a[0], b[0]) - spare), r = Math.min(1, Math.max(a[1], b[1]) + spare);
+    pos.push(l - 0.5, i / n, 0, r - 0.5, i / n, 0);
+    uv.push(l, i / n, r, i / n);
+    if (i < n) { const k = i * 2; idx.push(k, k + 1, k + 2, k + 1, k + 3, k + 2); }
+  }
+  return new Geometry({ position: { data: new Float32Array(pos), size: 3 }, uv: { data: new Float32Array(uv), size: 2 } },
+    { index: { data: new Uint16Array(idx) }, count: idx.length });
+}
+
 // blend: "none" (solid), "normal" or "add". cutout: soft alpha edges through multisampling, seen from both sides.
 export class Material {
   constructor({ uniforms, vert, frag, blend = "none", cutout = false }) {
@@ -139,6 +154,7 @@ const FRAG = `#version 300 es
 #define gl_FragColor outColor
 #define main shade
 precision highp float;
+precision highp sampler2DArray;
 out vec4 outColor;
 `;
 const FRAG_END = `
@@ -203,7 +219,7 @@ export class Renderer {
     for (let i = 0, n = gl.getProgramParameter(p.id, gl.ACTIVE_UNIFORMS); i < n; i++) {
       const { name, type } = gl.getActiveUniform(p.id, i);
       const u = p.uniforms[name.replace("[0]", "")] = { loc: gl.getUniformLocation(p.id, name), type, holder: null, frame: -1, unit: 0 };
-      if (type === gl.SAMPLER_2D) samplers.push(u);
+      if (type === gl.SAMPLER_2D || type === gl.SAMPLER_2D_ARRAY) samplers.push(u);
     }
     if (samplers.length > 1) { gl.useProgram(p.id); samplers.forEach((u, i) => gl.uniform1i(u.loc, (u.unit = i))); }
     for (let i = 0, n = gl.getProgramParameter(p.id, gl.ACTIVE_ATTRIBUTES); i < n; i++) {
@@ -225,20 +241,22 @@ export class Renderer {
     for (const p of this.post.programs) this.post.use(p);
   }
 
-  // Send a painted texture to the GPU, then let go of the page's copy
+  // Send a painted texture to the GPU, then let go of the page's copy.
+  // With `layers` it is a stack of surfaces of one size, and a shader picks the one it needs.
   upload(tex) {
     if (tex.id) return;
-    const { gl, aniso } = this;
+    const { gl, aniso } = this, T = tex.layers ? gl.TEXTURE_2D_ARRAY : gl.TEXTURE_2D;
     tex.id = gl.createTexture();
-    gl.bindTexture(gl.TEXTURE_2D, tex.id);
-    gl.texImage2D(gl.TEXTURE_2D, 0, gl.RGBA8, tex.w, tex.h, 0, gl.RGBA, gl.UNSIGNED_BYTE, tex.data);
+    gl.bindTexture(T, tex.id);
+    if (tex.layers) gl.texImage3D(T, 0, gl.RGBA8, tex.w, tex.h, tex.layers, 0, gl.RGBA, gl.UNSIGNED_BYTE, tex.data);
+    else gl.texImage2D(T, 0, gl.RGBA8, tex.w, tex.h, 0, gl.RGBA, gl.UNSIGNED_BYTE, tex.data);
     const wrap = tex.repeat ? gl.REPEAT : gl.CLAMP_TO_EDGE;
-    gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_WRAP_S, wrap);
-    gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_WRAP_T, wrap);
-    gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MIN_FILTER, gl.LINEAR_MIPMAP_LINEAR);
-    gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MAG_FILTER, gl.LINEAR);
-    if (aniso) gl.texParameterf(gl.TEXTURE_2D, aniso.TEXTURE_MAX_ANISOTROPY_EXT, 4);
-    gl.generateMipmap(gl.TEXTURE_2D);
+    gl.texParameteri(T, gl.TEXTURE_WRAP_S, wrap);
+    gl.texParameteri(T, gl.TEXTURE_WRAP_T, wrap);
+    gl.texParameteri(T, gl.TEXTURE_MIN_FILTER, gl.LINEAR_MIPMAP_LINEAR);
+    gl.texParameteri(T, gl.TEXTURE_MAG_FILTER, gl.LINEAR);
+    if (aniso) gl.texParameterf(T, aniso.TEXTURE_MAX_ANISOTROPY_EXT, tex.aniso || 4);
+    gl.generateMipmap(T);
     tex.data = null;
   }
 
@@ -295,7 +313,11 @@ export class Renderer {
         gl.uniform4fv(u.loc, flat, 0, value.length * 4);
         break;
       }
-      case gl.SAMPLER_2D: gl.activeTexture(gl.TEXTURE0 + u.unit); this.upload(value); gl.bindTexture(gl.TEXTURE_2D, value.id); break;
+      case gl.SAMPLER_2D:
+      case gl.SAMPLER_2D_ARRAY:
+        gl.activeTexture(gl.TEXTURE0 + u.unit); this.upload(value);
+        gl.bindTexture(value.layers ? gl.TEXTURE_2D_ARRAY : gl.TEXTURE_2D, value.id);
+        break;
     }
   }
 
@@ -358,7 +380,7 @@ export class Renderer {
       // Textures share one slot across programs, so they are always bound.
       for (const k in mat.uniforms) {
         const slot = u[k], holder = mat.uniforms[k];
-        if (!slot || (slot.holder === holder && slot.frame === frame && slot.type !== gl.SAMPLER_2D)) continue;
+        if (!slot || (slot.holder === holder && slot.frame === frame && slot.type !== gl.SAMPLER_2D && slot.type !== gl.SAMPLER_2D_ARRAY)) continue;
         this.setUniform(slot, holder.value);
         slot.holder = holder; slot.frame = frame;
       }

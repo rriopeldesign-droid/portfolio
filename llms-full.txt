@@ -329,12 +329,12 @@ URL: https://robertriopel.ca/writing/how-i-built-the-forest/ (all writing: https
 
 Build notes on the homepage, published November 20, 2026. The homepage is a walk through a forest with no framework and no 3D library. It started on three.js and moved to its own small WebGL2 renderer in December 2026. The rest of the site is plain HTML.
 
-- No texture files: every tree, root, lantern and creature is drawn with Canvas 2D at load time by 18 seeded painters, so the forest grows the same way on every visit. Each painter writes four greyscale layers packed into one RGBA texture: A is the silhouette mask, R the warm parts (lantern paper, windows, embers), G the green glow (fungi, veins, eyes), B the bark detail. Lighting happens in the shader, so one texture can be lit differently wherever it stands. Painting runs in background workers.
+- No texture files: every tree, root, lantern and creature is drawn with Canvas 2D at load time by 25 seeded painters, so the forest grows the same way on every visit. Twenty paint things and five paint the surfaces seen up close (path, forest floor, bark, stone, leaves). Each painter of things writes four greyscale layers packed into one RGBA texture: A is the silhouette mask, R the warm parts (lantern paper, windows, embers) or, on trees, plants and rocks, which surface to wear and which way it leans, G the green glow (fungi, veins, eyes), B the bark detail. Lighting happens in the shader, so one texture can be lit differently wherever it stands. Painting runs in background workers.
 - A 2.5D diorama: painted cutouts on planes, one instanced mesh per texture, in near, mid and far bands. Off the path, cutouts turn with your view so they never go paper-thin.
 - The sky is one shader (gradient, stars, a low sun and moon, drifting cloud, three ridges of mountains and distant conifers), drawn by true view direction so it stays put in the distance. The light runs from golden afternoon to moonlit night along the walk.
 - Scrolling sets where the walker is headed; the walker goes at a walking pace. Each project in the grove is a tree whose height comes from its impact.
 - Wander mode: WASD or arrow keys and drag-to-look on desktop, a thumb-stick drag on touch, with a couple of easter eggs off the path.
-- Complete without JavaScript; needs WebGL2; respects reduced motion; loads after the text has painted, over a still of the same view; about 40 KB of code gzipped.
+- Complete without JavaScript; needs WebGL2; respects reduced motion; loads after the text has painted, over a still of the same view; about 50 KB of code gzipped.
 
 ---
 
