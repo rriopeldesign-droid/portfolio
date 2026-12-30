@@ -968,49 +968,52 @@ export function paintHand(seed, { W = 640, H = 384 } = {}) {
   return p.pack();
 }
 
-// A lantern post with a paper lantern hanging from its arm.
+// A paper lantern on its string. It hangs from the top of the picture, so the world can swing it.
+// tall: half the height of its body, string: the length of its string, both in lantern radii.
+export function paintLantern(seed, { W = 224, tall = 1.4, string = 1.1 } = {}) {
+  const r = W * 0.42, H = Math.round(r * (string + tall * 2 + 0.22)), p = new Painter(W, H, seed);
+  const { m, d, wm } = p, x = W / 2, y = r * (string + tall + 0.06), h = r * tall;
+  m.lineWidth = r * 0.045; m.beginPath(); m.moveTo(x, 0); m.lineTo(x, y - h); m.stroke();
+  for (const s of [-1, 1]) m.fillRect(x - r * 0.6, y + s * h - r * 0.11, r * 1.2, r * 0.22);
+  blob(m, p, x, y, r, h, { rough: 0.02, verts: 30 });
+  blob(wm, p, x, y, r * 0.93, h * 0.93, { rough: 0.02, verts: 30 });
+  // The paper is folded over thin ribs
+  d.globalAlpha = 0.45; d.lineWidth = r * 0.042;
+  for (let k = -2; k <= 2; k++) { d.beginPath(); d.ellipse(x, y + k * h * 0.31, r * 0.93 * Math.cos(k * 0.36), r * 0.06, 0, 0, Math.PI); d.stroke(); }
+  d.globalAlpha = 1;
+  p.anchor("lantern", x, y);
+  return p.pack();
+}
+
+// A lantern post. The lantern that hangs from its arm is painted by paintLantern.
 export function paintLanternPost(seed, { W = 320, H = 896 } = {}) {
   const p = new Painter(W, H, seed);
-  const { m, d, wm } = p;
+  const { m } = p;
   const cx = W * 0.3;
   poly(m, [[cx - 9, H], [cx - 7, H * 0.08], [cx + 7, H * 0.08], [cx + 9, H]]);
   m.lineWidth = 9; m.beginPath(); m.moveTo(cx, H * 0.1); m.quadraticCurveTo(cx + W * 0.25, H * 0.05, cx + W * 0.42, H * 0.1); m.stroke();
   const lx = cx + W * 0.42;
-  m.lineWidth = 2; m.beginPath(); m.moveTo(lx, H * 0.1); m.lineTo(lx, H * 0.16); m.stroke();
-  m.fillRect(lx - W * 0.09, H * 0.155, W * 0.18, H * 0.012);
-  m.fillRect(lx - W * 0.09, H * 0.3, W * 0.18, H * 0.012);
-  blob(m, p, lx, H * 0.23, W * 0.15, H * 0.075, { rough: 0.02, verts: 30 });
-  blob(wm, p, lx, H * 0.23, W * 0.14, H * 0.07, { rough: 0.02, verts: 30 });
-  d.globalAlpha = 0.45; d.lineWidth = 2;
-  for (let k = -2; k <= 2; k++) { d.beginPath(); d.ellipse(lx, H * 0.23 + k * H * 0.022, W * 0.14 * Math.cos(k * 0.35), 3, 0, 0, Math.PI); d.stroke(); }
-  d.globalAlpha = 1;
+  p.anchor("hook", lx, H * 0.1);
   p.anchor("lantern", lx, H * 0.23);
   return p.pack();
 }
 
-// The grove's waypost: a tall post with a capped top and a lantern on a short arm.
+// The grove's waypost: a tall post with a capped top and a short arm for its lantern.
 // The arrow boards are painted separately so each can light up on its own.
 export function paintWaypost(seed, { W = 512, H = 1024 } = {}) {
   const p = new Painter(W, H, seed);
-  const { m, d, g, wm } = p;
+  const { m, d } = p;
   const cx = W * 0.5, pw = W * 0.045;
   poly(m, [[cx - pw * 1.15, H], [cx - pw, H * 0.075], [cx, H * 0.045], [cx + pw, H * 0.075], [cx + pw * 1.15, H]]);
   d.globalAlpha = 0.5; d.lineWidth = 2;
   for (let k = 0; k < 3; k++) { const x = cx + (k - 1) * pw * 0.5; d.beginPath(); d.moveTo(x, H * 0.1); d.lineTo(x + p.rand(-3, 3), H * 0.95); d.stroke(); }
   d.globalAlpha = 1;
-  // Arm and lantern, hanging toward the path
+  // The arm, reaching toward the path
   const ax = W * 0.14, ay = H * 0.1;
   m.lineWidth = 12; m.beginPath(); m.moveTo(cx, H * 0.11); m.quadraticCurveTo((cx + ax) / 2, H * 0.085, ax, ay); m.stroke();
-  m.lineWidth = 2.5; m.beginPath(); m.moveTo(ax, ay); m.lineTo(ax, H * 0.15); m.stroke();
-  const ly = H * 0.19, lr = W * 0.075, lh = H * 0.04;
-  m.fillRect(ax - lr * 0.8, ly - lh - 4, lr * 1.6, 7);
-  m.fillRect(ax - lr * 0.8, ly + lh - 3, lr * 1.6, 7);
-  blob(m, p, ax, ly, lr, lh, { rough: 0.02, verts: 30 });
-  blob(wm, p, ax, ly, lr * 0.92, lh * 0.92, { rough: 0.02, verts: 30 });
-  d.globalAlpha = 0.4; d.lineWidth = 2;
-  for (let k = -2; k <= 2; k++) { d.beginPath(); d.ellipse(ax, ly + k * lh * 0.3, lr * 0.92 * Math.cos(k * 0.38), 3, 0, 0, Math.PI); d.stroke(); }
-  d.globalAlpha = 1;
-  p.anchor("lantern", ax, ly);
+  p.anchor("hook", ax, ay);
+  p.anchor("lantern", ax, H * 0.19);
+  p.r(); p.r(); // the lantern used to be drawn here; the moss below still grows where it did
   // Moss and a few glowing caps at the foot
   for (let k = 0; k < 5; k++) blob(m, p, cx + p.rand(-pw * 2.2, pw * 2.2), H - p.rand(4, 14), W * p.rand(0.025, 0.05), H * 0.012, { rough: 0.4 });
   for (let k = 0; k < 5; k++) mushroom(p, cx + (k < 2 ? -1 : 1) * p.rand(pw * 1.3, pw * 3.2), H, p.rand(14, 40), p.rand(6, 10), p.rand(-5, 5));

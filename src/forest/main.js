@@ -9,11 +9,17 @@ import { createResolution } from "./resolution.js";
 const smooth = (a, b, x) => { const t = Math.min(1, Math.max(0, (x - a) / (b - a))); return t * t * (3 - 2 * t); };
 // The walker's pace, in world units: a steady walk, eased in and out. Scrolling sets where the
 // walker is headed; it never makes them run (except to catch up after a long jump, like a nav link).
-const WALK = 10, ACCEL = 6, DECEL = 5;
+const WALK = 10, ACCEL = 8, DECEL = 6;
 const lerp = (a, b, t) => a + (b - a) * t;
 const clamp = (x, a, b) => Math.min(b, Math.max(a, x));
 // Shortest way round from one heading to another
 const lerpAngle = (a, b, t) => a + (((((b - a) % (2 * Math.PI)) + 3 * Math.PI) % (2 * Math.PI)) - Math.PI) * t;
+// Moves s[k] toward a goal like a well-damped spring: it eases in as well as out, and never overshoots
+const settle = (s, k, to, rate, dt) => {
+  const v = k + "V", x = s[k] - to, u = (s[v] || 0) + rate * x, e = Math.exp(-rate * dt);
+  s[k] = to + (x + u * dt) * e;
+  s[v] = ((s[v] || 0) - rate * u * dt) * e;
+};
 // Field notes live in /js/script.js (site-wide); the forest only reports what was found
 const noted = new Set();
 const note = (id) => { if (noted.has(id)) return; noted.add(id); try { window.fieldNotes?.add(id); } catch {} };
@@ -104,24 +110,30 @@ export async function start() {
     anchors.forEach((a, i) => {
       const d = y - a.s;
       a.d = d;
-      a.so = 1 - smooth(a.h * 0.14, a.h * 0.32, Math.abs(d));
+      a.so = 1 - smooth(a.h * 0.21, a.h * 0.42, Math.abs(d));
       if (i === 0 && d < 0) a.so = 1;
       if (i === anchors.length - 1 && d > 0) a.so = 1;
     });
   };
-  // A card shows while the scroll sits at its stop AND the walker has actually arrived there
-  const updateCards = () => {
-    for (const a of anchors) {
-      const arrived = 1 - smooth(1.5, 7, Math.abs(cam.z - a.stop.cam));
-      const o = Math.min(a.so ?? 0, arrived);
-      if (Math.abs((a.o ?? -1) - o) > 0.003) {
-        a.o = o;
+  // A card shows while the scroll sits at its stop AND the walker is there or walking up to it
+  const cards = new Map(); // section -> how far its card has faded in, which outlives a resize
+  const updateCards = (dt) => {
+    anchors.forEach((a, i) => {
+      // It starts to show once the walker is well on the way from the stop before (or after) it
+      const from = anchors[i + (cam.z > a.stop.cam ? -1 : 1)], leg = from ? Math.abs(from.stop.cam - a.stop.cam) : 24;
+      const want = Math.min(a.so ?? 0, 1 - smooth(leg * 0.6, leg, Math.abs(cam.z - a.stop.cam)));
+      let c = cards.get(a.el);
+      if (!c) cards.set(a.el, (c = { o: want, shown: -1 }));
+      settle(c, "o", want, want > c.o ? 8 : 11, dt);
+      const o = clamp(c.o, 0, 1);
+      if (Math.abs(c.shown - o) > 0.003) {
+        c.shown = o;
         a.el.style.setProperty("--o", o.toFixed(3));
         // Cards rise in from below and leave upward, in the direction of travel
         a.el.style.setProperty("--dy", a.d < 0 ? "22px" : "-22px");
         a.el.classList.toggle("is-near", o > 0.5);
       }
-    }
+    });
   };
 
   // ── Pointer: a gentle look-around, and hover on the grove's lanterns ──
@@ -163,7 +175,7 @@ export async function start() {
   });
 
   // ── Wander mode ──
-  const wander = { on: false, k: 0, b: 0, x: 0, z: 0, yaw: 0, pitch: 0, v: 0, turn: 0, dist: 0 };
+  const wander = { on: false, k: 0, b: 0, x: 0, z: 0, yaw: 0, pitch: 0, v: 0, turn: 0 };
   const keys = new Set();
   const joy = { id: null, x0: 0, y0: 0, x: 0, y: 0, t0: 0, moved: false, mouse: false, fwd: 0, turn: 0 };
   const toggle = document.getElementById("wanderToggle");
@@ -193,8 +205,8 @@ export async function start() {
       const y = scrollFor(clamp(wander.z, STOPS[STOPS.length - 1].cam, STOPS[0].cam));
       scrollTo({ top: y, behavior: "instant" });
       readScroll(y);
-      cam.z = clamp(wander.z, STOPS[STOPS.length - 1].cam, STOPS[0].cam);
-      cam.v = 0; cam.look = target.look;
+      cam.z = lead.z = clamp(wander.z, STOPS[STOPS.length - 1].cam, STOPS[0].cam);
+      cam.zV = lead.v = cam.lookV = 0; cam.look = target.look;
       keys.clear(); joy.id = null; joy.fwd = joy.turn = 0;
       whisper?.classList.remove("is-on");
     }
@@ -248,13 +260,17 @@ export async function start() {
   canvas.addEventListener("pointercancel", release);
 
   // ── The walk ──
-  const cam = { z: STOPS[0].cam, v: 0, look: 0, dist: 0 };
+  // `lead` keeps the pace; the walker follows just behind it, so no start or stop is ever abrupt
+  const lead = { z: STOPS[0].cam, v: 0 };
+  const cam = { z: STOPS[0].cam, look: 0 };
+  // Footsteps: the body rises twice in every stride, and leans over the foot it stands on
+  const gait = { phase: 0, k: 0 };
   const camPos = new Vec3(), lookAt = new Vec3();
   let last = performance.now(), t0 = last, frames = 0, running = true;
 
   // Start where the page already is (a reload halfway down should not walk from the start)
   readScroll(scrollY);
-  cam.z = target.z; cam.look = target.look;
+  cam.z = lead.z = target.z; cam.look = target.look;
   world.igniteNear(cam.z);
 
   function frame(now) {
@@ -267,30 +283,34 @@ export async function start() {
     readScroll(scrollY);
     // Walk toward the target: ease into a stride, hold a walking pace, slow down to arrive
     {
-      const d = target.z - cam.z, ad = Math.abs(d);
+      const d = target.z - lead.z, ad = Math.abs(d);
       const pace = WALK + Math.max(0, ad - 32) * 0.5; // only hurries when far behind
       const want = Math.sign(d) * Math.min(pace, Math.sqrt(2 * DECEL * ad), ad * 6);
-      const dv = want - cam.v;
-      const lim = (Math.sign(dv) === Math.sign(cam.v) || cam.v === 0 ? ACCEL : DECEL * 1.6) * dt;
-      cam.v += Math.max(-lim, Math.min(lim, dv));
-      if (ad < 0.005 && Math.abs(cam.v) < 0.05) { cam.v = 0; cam.z = target.z; }
-      const step = cam.v * dt;
-      cam.z += step;
-      cam.dist += Math.abs(step);
+      const dv = want - lead.v;
+      const lim = (Math.sign(dv) === Math.sign(lead.v) || lead.v === 0 ? ACCEL : DECEL * 1.6) * dt;
+      lead.v += Math.max(-lim, Math.min(lim, dv));
+      if (ad < 0.005 && Math.abs(lead.v) < 0.05) { lead.v = 0; lead.z = target.z; }
+      lead.z += lead.v * dt;
+      settle(cam, "z", lead.z, 8, dt);
     }
     // Turn the head toward the next stop as you walk, not all at once
-    cam.look += (target.look - cam.look) * Math.min(1, dt * 1.6);
-    updateCards();
-    look.x += (pointer.nx - look.x) * Math.min(1, dt * 2);
-    look.y += (pointer.ny - look.y) * Math.min(1, dt * 2);
+    settle(cam, "look", target.look, 2.6, dt);
+    updateCards(dt);
+    settle(look, "x", pointer.nx, 3.4, dt);
+    settle(look, "y", pointer.ny, 3.4, dt);
 
-    const bob = Math.sin(cam.dist * 1.9) * 0.035;
-    const breathe = Math.sin(t * 0.35) * 0.04;
-    camPos.set(pathX(cam.z) + cam.look * 0.18, 1.62 + bob + breathe, cam.z);
+    // The step quickens with the pace, and settles when the walker stands still
+    const pace = lerp(Math.abs(cam.zV || 0) / WALK, Math.abs(wander.v) / STROLL, wander.b);
+    gait.k += (smooth(0.03, 0.6, pace) - gait.k) * Math.min(1, dt * 4);
+    gait.phase += dt * 5.6 * (0.5 + 0.5 * Math.min(1.4, pace)) * (gait.k > 0.002 ? 1 : 0);
+    const step = Math.sin(gait.phase) * gait.k;
+    const breathe = (Math.sin(t * 0.7) * 0.014 + Math.sin(t * 0.31) * 0.022) * (1 - 0.6 * gait.k);
+    const eye = 1.62 + breathe - Math.cos(gait.phase * 2) * 0.032 * gait.k;
+    camPos.set(pathX(cam.z) + cam.look * 0.18, eye, cam.z);
     const ahead = cam.z - 9;
     const lk = wander.on ? 0 : 1; // the pointer only nudges the view on the path
     lookAt.set(pathX(ahead) + cam.look + look.x * (coarse ? 0 : 1.6) * lk + Math.sin(t * 0.21) * 0.25,
-      1.75 - look.y * (coarse ? 0 : 0.7) * lk + breathe * 0.5, ahead);
+      1.75 - look.y * (coarse ? 0 : 0.7) * lk + breathe * 0.5, ahead); // the eyes stay level while the body moves
     Object.assign(path, { x: camPos.x, y: camPos.y, z: camPos.z, yaw: Math.atan2(lookAt.x - camPos.x, camPos.z - lookAt.z), ly: lookAt.y });
 
     // Off the path: walk where you like
@@ -304,7 +324,6 @@ export async function start() {
       if (!joy.mouse || joy.id === null) wander.pitch += (0.13 - wander.pitch) * Math.min(1, dt * 0.6);
       const step = wander.v * dt;
       const [nx, nz] = world.collide(wander.x + Math.sin(wander.yaw) * step, wander.z - Math.cos(wander.yaw) * step);
-      wander.dist += Math.hypot(nx - wander.x, nz - wander.z);
       wander.x = nx; wander.z = nz;
       const into = world.near(wander.x, wander.z);
       if (into) follow(into);
@@ -313,13 +332,12 @@ export async function start() {
     wander.k = clamp(wander.k + (wander.on ? dt / 0.7 : -dt / 1.4), 0, 1);
     wander.b = smooth(0, 1, wander.k);
     world.setWander(wander.b);
-    const wy = 1.62 + Math.sin(wander.dist * 1.9) * 0.035 + breathe;
     const w = wander.b;
-    const x = lerp(path.x, wander.x, w), y = lerp(path.y, wy, w), z = lerp(path.z, wander.z, w);
+    const x = lerp(path.x, wander.x, w), y = eye, z = lerp(path.z, wander.z, w);
     const yaw = lerpAngle(path.yaw, wander.yaw, w);
-    const ly = lerp(path.ly, wy + wander.pitch, w);
-    camera.position.set(x, y, z);
-    camera.lookAt(x + Math.sin(yaw) * 9, ly, z - Math.cos(yaw) * 9);
+    const ly = lerp(path.ly, eye + wander.pitch, w);
+    camera.position.set(x + Math.cos(yaw) * step * 0.026, y, z + Math.sin(yaw) * step * 0.026);
+    camera.lookAt(x + Math.sin(yaw) * 9, ly, z - Math.cos(yaw) * 9, step * 0.003);
     if ((w > 0.5 ? wander.z : cam.z) < -137) note("campfire");
 
     const res = world.update(t, dt, camera, coarse || joy.id !== null ? null : pointer);

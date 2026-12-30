@@ -119,7 +119,7 @@
   <link rel="preload" href="/fonts/inter-tight-normal-latin-6c70c7.woff2" as="font" type="font/woff2" crossorigin media="(min-width: 721px)" />
   <link href="/css/fonts.css" rel="stylesheet" />
   <link rel="stylesheet" href="/css/style.css" />
-  <link rel="stylesheet" href="/css/forest.css?v=f8d74abf79" />
+  <link rel="stylesheet" href="/css/forest.css?v=0d26c564a3" />
   <script src="/js/script.js" defer></script>
   <script src="/js/consent.js" defer></script>
 </head>
@@ -281,8 +281,8 @@
       // which the analytics script can hold up.
       requestAnimationFrame(function () {
         setTimeout(function () {
-          fetch('/js/forest-paint.js?v=466c20fd13').catch(function () {}); // the painters' file, ready in the cache when the forest asks
-          import('/js/forest.js?v=466c20fd13').then(function (m) { return m.start(); }).catch(function (err) {
+          fetch('/js/forest-paint.js?v=e97f84c304').catch(function () {}); // the painters' file, ready in the cache when the forest asks
+          import('/js/forest.js?v=e97f84c304').then(function (m) { return m.start(); }).catch(function (err) {
             console.warn('[forest]', err);
             root.classList.remove('forest-on', 'forest-ready');
             root.classList.add('forest-off');

@@ -17,21 +17,21 @@ vec3 tap(float x, float y) { return texture(uTex, vUv + vec2(x, y) * uStep).rgb;
 `;
 
 // Keep only what is bright enough to glow, easing in from the threshold. Four taps cover every source pixel.
-const BRIGHT = FRAG + `
+const BRIGHT = FRAG + /* glsl */ `
 void main() {
   vec3 c = 0.5 * (tap(-0.25, -0.25) + tap(0.25, -0.25) + tap(-0.25, 0.25) + tap(0.25, 0.25));
   float m = max(c.r, max(c.g, c.b)), k = max(m - 0.74, 0.0);
   o = vec4(c * k * k / ((k + 0.22) * max(m, 0.001)), 1.0);
 }`;
-const DOWN = FRAG + `
+const DOWN = FRAG + /* glsl */ `
 void main() { o = vec4((tap(0.0, 0.0) * 4.0 + tap(-0.5, -0.5) + tap(0.5, -0.5) + tap(-0.5, 0.5) + tap(0.5, 0.5)) / 8.0, 1.0); }`;
-const UP = FRAG + `
+const UP = FRAG + /* glsl */ `
 void main() {
   o = vec4((tap(-2.0, 0.0) + tap(2.0, 0.0) + tap(0.0, -2.0) + tap(0.0, 2.0)
     + 2.0 * (tap(-1.0, 1.0) + tap(1.0, 1.0) + tap(-1.0, -1.0) + tap(1.0, -1.0))) / 12.0, 1.0);
 }`;
 // Smear the bright sky away from the sun, so gaps between the trees become rays. Run twice for smoothness.
-const RAYS = FRAG + `
+const RAYS = FRAG + /* glsl */ `
 uniform vec2 uSun;
 uniform float uReach;
 void main() {
@@ -41,7 +41,7 @@ void main() {
   for (int i = 0; i < 8; i++) { c += texture(uTex, p).rgb * w; sum += w; p += d; w *= 0.93; }
   o = vec4(c / sum, 1.0);
 }`;
-const FINISH = FRAG + `
+const FINISH = FRAG + /* glsl */ `
 uniform sampler2D uBloom, uRays;
 uniform vec4 uGrade;      // exposure, contrast, saturation, strength of the glow
 uniform vec3 uLift, uGain, uRayTint;

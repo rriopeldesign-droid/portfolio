@@ -169,7 +169,7 @@
 <p>I wanted the first page to be memorable and every other page to be calm and easy to read. So the forest lives only on the homepage. Every case study is a plain, light page.</p>
 
 <h2>No texture files</h2>
-<p>Every tree, root, lantern and creature is drawn with Canvas 2D when the page loads. There are 25 painters. Twenty draw things: old broadleaf trees, cedars, dead trees, ferns, grass, mushrooms, rocks, a signpost, a cabin, a lookout, a sapling, lantern posts, a waypost, a campfire, and a few things I won&rsquo;t spoil. The other five draw the surfaces you see up close, which are the path, the forest floor, bark, stone and leaves. Each painter takes a seed, so the same seed paints the same tree on every visit, and the forest is planted from a seeded random stream too. It grows the same way every time.</p>
+<p>Every tree, root, lantern and creature is drawn with Canvas 2D when the page loads. There are 26 painters. Twenty-one draw things: old broadleaf trees, cedars, dead trees, ferns, grass, mushrooms, rocks, a signpost, a cabin, a lookout, a sapling, lanterns and their posts, a waypost, a campfire, and a few things I won&rsquo;t spoil. The other five draw the surfaces you see up close, which are the path, the forest floor, bark, stone and leaves. Each painter takes a seed, so the same seed paints the same tree on every visit, and the forest is planted from a seeded random stream too. It grows the same way every time.</p>
 <p>Each painter of things draws four greyscale layers and packs them into one RGBA texture:</p>
 <ul class="layers" aria-label="The four layers in every texture">
   <li><b><i style="background:#f5f0eb;border:1px solid #d2d3c8"></i>A &middot; Mask</b>The silhouette itself.</li>
@@ -187,7 +187,7 @@ out[dst + x + 3] = a;                           <span class="c">// mask</span></
 <p>Painting 40-odd textures takes a moment, so it runs in background workers with <code>OffscreenCanvas</code>, and the page stays smooth while the forest is made. The arrow boards on the waypost are the exception. They carry words, so they wait for the page&rsquo;s fonts and are painted on the page itself.</p>
 
 <h2>A 2.5D diorama</h2>
-<p>The forest is painted cutouts standing on flat planes, like a stage set. There&rsquo;s one instanced mesh per texture, so every tree that shares a texture is drawn in a single call. The cutouts stand in three bands: giants beside the path, a middle band, and fog silhouettes far back. Each one sways a little from the top, at its own rhythm.</p>
+<p>The forest is painted cutouts standing on flat planes, like a stage set. There&rsquo;s one instanced mesh per texture, so every tree that shares a texture is drawn in a single call. The cutouts stand in three bands: giants beside the path, a middle band, and fog silhouettes far back. One wind blows through all of it. It comes in gusts that travel toward you, so the far trees lean before the near ones do, and the grass, the lanterns, the falling leaves and the chimney smoke all move with it.</p>
 <p>When you step off the path, the cutouts turn with your view, so they never go paper-thin.</p>
 
 <h2>One shader for the whole sky</h2>
@@ -195,7 +195,7 @@ out[dst + x + 3] = a;                           <span class="c">// mask</span></
 <p>The light changes as you walk. It&rsquo;s late golden afternoon at the start, sunset at the grove, blue hour by the sapling, and full moonlit night from the workshop on. The opening is welcoming on purpose. The uncanny things only start past the sapling.</p>
 
 <h2>Walking, not scrolling</h2>
-<p>Scrolling doesn&rsquo;t move the camera directly. It sets where the walker is headed, and the walker gets there at a walking pace, however fast you scroll. The only time it hurries is to catch up after a long jump, like following a link in the nav. A section&rsquo;s card only appears once the walker has actually arrived at its stop.</p>
+<p>Scrolling doesn&rsquo;t move the camera directly. It sets where the walker is headed, and the walker gets there at a walking pace, however fast you scroll. The only time it hurries is to catch up after a long jump, like following a link in the nav. A section&rsquo;s card fades in as the walker comes up to its stop.</p>
 
 <h2>The work, grown as trees</h2>
 <p>The grove is where the case studies live. Each project is a tree, and its height comes from its impact:</p>

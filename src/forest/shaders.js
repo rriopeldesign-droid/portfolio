@@ -23,6 +23,16 @@ const common = /* glsl */ `
   float pathX(float z) { return 2.2 * sin(z * 0.045) + 1.2 * sin(z * 0.11 + 1.3); }
 `;
 
+// One wind for the whole forest: gusts that roll across it from the left and past the walker, some strong
+// and some barely there. About 0.2 in a lull and 1.4 in a strong gust. Mirrored in world.js; keep them identical.
+const windFn = /* glsl */ `
+  float wind(float x, float z, float t) {
+    float p = x * 0.09 + z * 0.05 - t * 0.75;
+    float g = max(0.0, sin(p + 0.8 * sin(p * 0.37 + 2.0)));
+    return 0.3 + 0.1 * sin(p * 2.3 + z * 0.4) + g * g * (0.55 + 0.45 * sin(p * 0.23 + 1.0));
+  }
+`;
+
 const lightUniforms = /* glsl */ `
   uniform vec4 uLights[${MAX_LIGHTS}]; // place, and strength: below zero it is the forest's own green light
   uniform float uLit;       // 0 while every light is out, so the daytime skips them all
@@ -32,6 +42,8 @@ const lightUniforms = /* glsl */ `
   uniform vec3 uFogLow;
   uniform float uFogDensity;
   uniform float uTime;
+  uniform float uBreeze;    // the wind where the walker is, a little smoothed
+  uniform float uDrift;     // how far that wind has carried the air so far
   uniform float uNight;     // 0 = late afternoon, 1 = deep night
   uniform vec3 uLightDir;   // where edge light comes from (low sun by day, moon by night)
   uniform vec3 uCam;
@@ -81,6 +93,11 @@ export const cutoutVert = /* glsl */ `
   uniform float uTime;
   uniform float uBill;      // 0 on the path; 1 while wandering, when every cutout turns to face the walker
   uniform vec3 uBillRight;  // the walker's right, flat on the ground
+  uniform float uSkin;
+  uniform float uRoot;      // how far up the drawing the growing part starts (the pine stands on a rock)
+  uniform float uHang;      // 1 for things that hang from their top; their sway is then the angle they swing at
+  varying float vGust;
+  ${windFn}
   varying vec2 vUv;
   varying vec3 vWorld;
   varying float vDepth;
@@ -91,8 +108,31 @@ export const cutoutVert = /* glsl */ `
     vUv = uv; vP1 = aP1; vP2 = aP2;
     vec3 pos = position;
     vSkin = pos.xy * vec2(instanceMatrix[0][0], instanceMatrix[1][1]) + aP1.y * vec2(7.3, 3.1);
-    float s = aP1.z * uv.y * uv.y;
-    pos.x += s * (sin(uTime * 0.55 + aP1.y * 17.0) * 0.012 + sin(uTime * 1.31 + aP1.y * 7.0) * 0.004);
+    vGust = 0.0;
+    vec2 size = vec2(instanceMatrix[0][0], instanceMatrix[1][1]); // the width is negative when it is mirrored
+    float way = mix(1.0, uBillRight.x, uBill); // seen from behind, the wind blows the other way
+    if (uHang > 0.5) {
+      vec2 arm = vec2(pos.x * size.x, (pos.y - 1.0) * size.y);
+      float c = cos(aP1.z), n = sin(aP1.z) * way;
+      pos.xy = vec2(arm.x * c - arm.y * n, arm.x * n + arm.y * c) / size + vec2(0.0, 1.0);
+    } else if (aP1.z > 0.0 && uv.y > uRoot) {
+      vec2 at = pos.xy * size;
+      float h = size.y * (1.0 - uRoot), up = (uv.y - uRoot) / (1.0 - uRoot);
+      float gust = wind(instanceMatrix[3][0] + at.x, instanceMatrix[3][2], uTime);
+      // Small things bend far and rock quickly; a tall tree hardly gives, and takes its time
+      float give = h * min(0.16 * pow(h, -0.65), 0.2) * aP1.z, beat = min(3.4 * inversesqrt(h), 4.6);
+      float a = uTime * beat + aP1.y * 40.0;
+      // All of it leans with the gust and rocks back against it
+      float lean = up * up * give * (0.75 * gust + (0.12 + 0.3 * gust) * sin(a));
+      // Each bough, or each clump of blades, also moves on its own, most of all far out from the trunk
+      float k = 2.6 * pow(h, -0.4), b = uTime * beat * 1.7 + aP1.y * 23.0;
+      bool blades = uSkin > 1.5;
+      vec2 own = vec2(sin(b - at.x * k + at.y * k * 0.7), blades ? 0.0 : cos(b * 0.83 - at.x * k * 1.1));
+      own *= up * (blades ? 0.5 : min(1.0, abs(pos.x) * 2.6)) * give * (0.1 + 0.34 * gust);
+      pos.x += (lean + own.x * 0.7) * way / size.x;
+      pos.y += (own.y - lean * lean / h) / size.y;
+      vGust = gust * min(aP1.z, 1.0);
+    }
     vec4 wp = modelMatrix * instanceMatrix * vec4(pos, 1.0);
     if (uBill > 0.001) {
       // Paper cutouts seen from the side would vanish; off the path they turn with you instead
@@ -122,6 +162,7 @@ export const cutoutFrag = /* glsl */ `
   varying vec4 vP1;
   varying vec4 vP2;
   varying vec2 vSkin;
+  varying float vGust;
   ${baked}
   ${fogFn}
   float edge(float x) { return smoothstep(0.3, 0.7, x); } // a crisp band, without stair-steps along it
@@ -170,11 +211,13 @@ export const cutoutFrag = /* glsl */ `
         vec4 sk = texture(uSkins, vec3(vSkin / ${SKIN_SPAN.toFixed(1)}, kind));
         N = vec3((sk.rg * 2.0 - 1.0) * 1.25, 0.0);
         N.x += (v * 3.0 - kind - 0.5) * 2.2 * flip;
+        // Every leaf turns in the wind at its own moment
+        if (kind > 1.5) N.x += (sk.r * 2.0 - 1.0) * vGust * 1.3 * sin(uTime * 5.0 + sk.r * 25.0 + vWorld.x * 0.7);
         grain = sk.b;
       } else {
         // Blades: dark at the root, and the light comes through them toward the tip
         N.x = (v * 2.0 - 1.0) * flip;
-        grain = 0.3 + 0.75 * vUv.y;
+        grain = (0.3 + 0.75 * vUv.y) * (1.0 + (vGust - 0.4) * 0.3 * vUv.y); // bent over, they show their pale side
       }
       N = normalize(vec3(N.xy, 0.75));
       // Soft light from the open sky picks out whatever is turned up toward it
@@ -335,7 +378,7 @@ export const skyFrag = /* glsl */ `
 
     // Slow cloud, edges lit where they pass the sun or moon
     if (h > 0.05 && h < 0.62) {
-      float c = cloudy(vec2(az * 2.64 + uTime * 0.013, el * 7.9 + 2.0));
+      float c = cloudy(vec2(az * 2.64 - uTime * 0.013, el * 7.9 + 2.0));
       c = smoothstep(0.5, 0.78, c) * smoothstep(0.05, 0.22, h) * (1.0 - smoothstep(0.4, 0.62, h));
       vec3 cloudBase = mix(mix(uMid, uTop, 0.45) * 1.06, uTop * 1.7 + 0.01, uNight);
       vec3 cloud = mix(cloudBase, uHalo * mix(0.98, 0.55, uNight), max(exp(-md * 4.0) * uMoonA, exp(-sd * 2.4) * uDusk));
@@ -370,7 +413,7 @@ export const skyFrag = /* glsl */ `
 
     // Mist pooling along the horizon. At the very foot it is exactly the fog the ground fades into,
     // so there is no line where the ground ends.
-    float drift = 0.55 + 0.45 * cloudy(vec2(az * 3.0 + uTime * 0.01, 1.0));
+    float drift = 0.55 + 0.45 * cloudy(vec2(az * 3.0 - uTime * 0.01, 1.0));
     float mist = max(exp(-max(el, 0.0) * 24.0) * drift * 0.75, smoothstep(0.03, 0.0, el));
     col = mix(col, uFogLow + airlight(max(dot(d, uSunDir), 0.0)), mist);
     gl_FragColor = vec4(col, 1.0);
@@ -434,7 +477,7 @@ export const groundFrag = /* glsl */ `
     float day = 1.0 - uNight, s = toward(vWorld), s4 = s * s * s * s;
     float rake = max(dot(N, normalize(vec3(uSunDir.x, max(uSunDir.y, 0.05) + 0.16, uSunDir.z))), 0.0);
     if (day > 0.1) {
-      float dapple = smoothstep(0.52, 0.7, soft(q * 0.42 + vec2(uTime * 0.008, 3.0))) * smoothstep(0.42, 0.7, soft(q * 1.7));
+      float dapple = smoothstep(0.52, 0.7, soft(q * 0.42 + vec2(uTime * 0.008 - uBreeze * 0.09, 3.0 + uBreeze * 0.03))) * smoothstep(0.42, 0.7, soft(q * 1.7));
       col += uMoon * smoothstep(0.1, 0.3, day) * mix(vec3(0.75, 0.95, 0.5), vec3(1.0), max(path, litter)) * dapple * day * (0.17 + path * 0.08) * (0.25 + 1.6 * tone) * (0.35 + 1.5 * rake);
     }
     // The sky's own light lies over the ground, a little stronger toward the sun or moon
@@ -488,8 +531,9 @@ export const mistFrag = /* glsl */ `
   ${baked}
   ${fogFn}
   void main() {
-    vec2 q = vec2(vWorld.x * 0.09 + uTime * 0.018 * (0.6 + uSeed), vUv.y * 1.4 + uSeed * 7.0);
+    vec2 q = vec2(vWorld.x * 0.09 - uDrift * 0.03 * (0.6 + uSeed), vUv.y * 1.4 + uSeed * 7.0);
     float n = soft(q * vec2(1.0, 1.7) + soft(q * 1.6 - uTime * 0.012) * 0.8);
+    n += (uBreeze - 0.5) * 0.05 * vUv.y; // a gust lifts the top of the bank
     float shape = smoothstep(0.38, 0.78, n);
     shape *= smoothstep(0.0, 0.22, vUv.y) * (1.0 - smoothstep(0.3, 1.0, vUv.y));
     shape *= smoothstep(0.0, 0.18, vUv.x) * (1.0 - smoothstep(0.82, 1.0, vUv.x));
@@ -510,21 +554,26 @@ export const fireflyVert = /* glsl */ `
   uniform float uCamZ;
   uniform float uScale;
   uniform float uNight;
+  uniform float uDrift;
   varying float vA;
   ${common}
   void main() {
     vec3 b = position;
     float z = uCamZ + 3.0 - mod(uCamZ + 3.0 - b.z, 46.0);
     float t = uTime * (0.25 + aSeed.x * 0.35);
+    // A flash comes on quickly, dies away slowly, and lifts the fly a little; then it is dark for a while
+    float f = fract(uTime * (0.14 + aSeed.y * 0.16) + aSeed.x * 7.0);
+    float blink = smoothstep(0.0, 0.05, f) * pow(1.0 - smoothstep(0.05, 0.5, f), 1.6);
+    // They wander in loops that never quite repeat, and the wind carries them slowly along
+    float x = mod(b.x + 11.0 + uDrift * (0.1 + 0.2 * aSeed.w), 22.0) - 11.0;
     vec3 p = vec3(
-      pathX(z) + b.x + sin(t + aSeed.y * 6.283) * 0.7,
-      b.y + sin(t * 1.3 + aSeed.z * 6.283) * 0.4,
+      pathX(z) + x + sin(t + aSeed.y * 6.283) * 0.6 + sin(t * 2.3 + aSeed.w * 9.0) * 0.22,
+      b.y + sin(t * 1.3 + aSeed.z * 6.283) * 0.35 + sin(t * 3.1 + aSeed.x * 9.0) * 0.1 + smoothstep(0.0, 0.3, f) * (1.0 - smoothstep(0.3, 1.0, f)) * 0.3,
       z + cos(t * 0.7 + aSeed.w * 6.283) * 0.6);
     vec4 mv = viewMatrix * vec4(p, 1.0);
     float depth = -mv.z;
-    float blink = pow(0.5 + 0.5 * sin(uTime * (0.6 + aSeed.y * 1.4) + aSeed.x * 40.0), 4.0);
     float dust = 0.3 + 0.25 * sin(uTime * 1.7 + aSeed.y * 30.0);
-    vA = mix(dust, blink, smoothstep(0.2, 0.55, uNight)) * smoothstep(0.6, 3.0, depth) * (1.0 - smoothstep(28.0, 42.0, depth));
+    vA = mix(dust, blink, smoothstep(0.2, 0.55, uNight)) * smoothstep(0.6, 3.0, depth) * (1.0 - smoothstep(28.0, 42.0, depth)) * smoothstep(11.0, 9.0, abs(x));
     gl_PointSize = clamp((0.09 + aSeed.z * 0.07) * mix(0.55, 1.0, uNight) * uScale / max(depth, 0.5), 1.2, 48.0);
     gl_Position = projectionMatrix * mv;
   }
@@ -558,7 +607,7 @@ export const shaftFrag = /* glsl */ `
   void main() {
     // Beams fall from the upper right toward the lower left, from the low sun
     float s = vUv.x + (1.0 - vUv.y) * 0.42;
-    float b = soft(vec2(s * 5.0 + uSeed * 13.0, uTime * 0.035 + uSeed * 5.0));
+    float b = soft(vec2(s * 5.0 + uSeed * 13.0, uTime * 0.035 + uBreeze * 0.12 + uSeed * 5.0)); // the crowns above move, and the beams with them
     float beams = smoothstep(0.5, 0.78, b);
     float fade = smoothstep(0.0, 0.25, vUv.y) * (1.0 - smoothstep(0.55, 1.0, vUv.y))
       * smoothstep(0.0, 0.2, vUv.x) * (1.0 - smoothstep(0.8, 1.0, vUv.x));
@@ -605,6 +654,7 @@ export const eyesVert = /* glsl */ `
 export const eyesFrag = /* glsl */ `
   uniform float uOpen;
   uniform float uAlpha;
+  uniform float uGaze;      // where the pupils look, -1 to 1
   uniform vec3 uGlow;
   varying vec2 vUv;
   void main() {
@@ -616,7 +666,7 @@ export const eyesFrag = /* glsl */ `
       float w = 0.78;
       float hh = max(uOpen, 0.0) * 0.5 * (1.0 - pow(clamp(abs(q.x) / w, 0.0, 1.0), 1.8));
       float inside = smoothstep(0.04, -0.03, abs(q.y) - hh) * step(abs(q.x), w);
-      float slit = smoothstep(0.1, 0.03, abs(q.x));
+      float slit = smoothstep(0.1, 0.03, abs(q.x - uGaze * 0.34));
       float halo = exp(-dot(q, q) * 1.6) * 0.3 * uOpen;
       acc += inside * (1.0 - 0.9 * slit) + halo;
     }
@@ -631,6 +681,7 @@ export const flameFrag = /* glsl */ `
   uniform vec3 uWarm;
   uniform vec3 uEmber;
   uniform float uFire;      // 0 unlit, 1 burning in full; also fades with the fog
+  uniform float uBreeze;
   varying vec2 vUv;
   ${common}
   void main() {
@@ -639,7 +690,7 @@ export const flameFrag = /* glsl */ `
     float sway = fbm(vec2(x * 1.6, y * 1.7 - t * 1.25));
     float lick = fbm(vec2(x * 4.2 + sway * 1.5, y * 3.0 - t * 2.3) + 7.0);
     float thread = fbm(vec2(x * 11.0 + sway * 5.0, y * 2.6 - t * 3.1) + 3.0);
-    x += (sway - 0.47) * 1.15 * y + sin(t * 1.7) * 0.05 * y;
+    x += (sway - 0.47) * 1.15 * y + sin(t * 1.7) * 0.05 * y - (uBreeze - 0.3) * 0.5 * y * y; // it bends with the wind
     // Wide over the logs, drawn in to a point; the noise tears tongues off the top
     float w = 0.62 * smoothstep(-0.12, 0.16, y) * pow(max(1.0 - y, 0.0), 0.9) + 0.02;
     float heat = 1.0 - abs(x) / w - y * 0.35 + (lick - 0.5) * (0.7 + 2.4 * y);
@@ -651,6 +702,117 @@ export const flameFrag = /* glsl */ `
     col = mix(col, vec3(1.12, 0.68, 0.24), core);
     col *= 0.42 + 0.95 * thread;
     gl_FragColor = vec4(col, body * (0.4 + 0.5 * smoothstep(0.1, 0.55, heat)) * uFire);
+  }
+`;
+
+// ── Sparks from the fire: they shoot up, slow down, cool and go out ──
+export const sparkVert = /* glsl */ `
+  attribute vec4 aSeed;
+  uniform float uTime;
+  uniform float uBreeze;
+  uniform float uScale;
+  uniform float uFire;
+  varying float vA;
+  varying float vAge;
+  ${common}
+  void main() {
+    float life = 1.6 + aSeed.x * 2.2, c = uTime / life + aSeed.y, n = floor(c), f = fract(c);
+    vec2 r = vec2(hash(vec2(n * 0.137, aSeed.z)), hash(vec2(aSeed.w, n * 0.219)));
+    float up = 1.0 - pow(1.0 - f, 1.7), curl = f * 5.0 + r.x * 6.283;
+    vec3 p = position + vec3(
+      (r.y - 0.5) * 0.55 + (sin(curl) * 0.16 + sin(curl * 2.7 + uTime * 0.6) * 0.07) * up * 2.0 + uBreeze * up * up * 1.1,
+      0.35 + up * (0.9 + 2.6 * r.x), (aSeed.x - 0.5) * 0.4);
+    vec4 mv = viewMatrix * modelMatrix * vec4(p, 1.0);
+    vAge = f;
+    vA = smoothstep(0.0, 0.05, f) * pow(1.0 - f, 1.3) * (0.65 + 0.35 * sin(uTime * 13.0 + aSeed.z * 40.0)) * step(0.3, r.y) * uFire;
+    gl_PointSize = clamp((0.035 + 0.04 * aSeed.w) * (1.0 - 0.5 * f) * uScale / max(-mv.z, 0.5), 1.5, 14.0);
+    gl_Position = projectionMatrix * mv;
+  }
+`;
+export const sparkFrag = /* glsl */ `
+  varying float vA;
+  varying float vAge;
+  void main() {
+    float d = length(gl_PointCoord - 0.5);
+    vec3 col = mix(vec3(1.5, 0.66, 0.18), vec3(0.95, 0.2, 0.04), smoothstep(0.0, 0.55, vAge));
+    gl_FragColor = vec4(col, smoothstep(0.5, 0.12, d) * vA);
+  }
+`;
+
+// ── Falling leaves: each one tumbles down on the wind, lies on the ground a moment, and is gone ──
+export const leafVert = /* glsl */ `
+  attribute vec4 aSeed;
+  uniform float uCamZ;
+  uniform float uScale;
+  uniform vec3 uMoon;
+  ${lightUniforms}
+  varying vec4 vCol;
+  varying vec3 vTurn;       // its angle, how far it is tipped toward you, and its size on screen
+  ${common}
+  ${windFn}
+  void main() {
+    float z = uCamZ + 1.0 - mod(uCamZ + 1.0 - position.z, 34.0);
+    float life = 8.0 + aSeed.x * 7.0, c = uTime / life + aSeed.y, n = floor(c), f = fract(c);
+    float fall = min(f / 0.84, 1.0), t = fall * life, air = smoothstep(1.0, 0.9, fall);
+    // It swings from side to side as it drops, and drops fastest between two swings
+    float swing = t * (1.5 + aSeed.z * 0.7) + aSeed.w * 6.283;
+    float x = position.x + (hash(vec2(n * 0.173, aSeed.z)) - 0.5) * 9.0 + t * (0.25 + 0.3 * aSeed.w);
+    x += air * (sin(swing) * 0.5 + wind(x, z, uTime) * sin(fall * 3.1416) * 0.9);
+    float y = 0.03 + position.y * (1.0 - fall) * (1.0 - 0.25 * fall) + air * cos(swing * 2.0) * 0.12;
+    vec3 p = vec3(pathX(z) + x, y, z);
+    vec4 mv = viewMatrix * vec4(p, 1.0);
+    float depth = -mv.z, fd = depth * uFogDensity;
+    float tip = abs(cos(swing * 0.8 + aSeed.x * 9.0));
+    vTurn = vec3(aSeed.w * 6.283 + sin(swing) * 0.9 + t * (aSeed.z - 0.5) * 1.6, mix(0.3, 0.25 + 0.75 * tip, air), 0.0);
+    // Dry orange or still a little green, lit by the sky, the low sun behind it, and any lantern it passes
+    vec3 leaf = mix(vec3(0.62, 0.3, 0.12), vec3(0.4, 0.42, 0.16), step(0.6, aSeed.z));
+    float lamp = 0.0;
+    for (int i = 0; i < 3; i++) { vec3 d = uLights[i].xyz - p; lamp += max(uLights[i].w, 0.0) / (1.0 + dot(d, d) * 0.5); }
+    vec3 col = leaf * (uSky * 6.0 + uMoon * (0.25 + 0.55 * tip) * mix(1.0, 0.45, uNight) + uWarm * min(lamp, 1.2) * uLit * 0.4) * mix(1.0, 0.7, uNight);
+    vCol.rgb = mix(uFog, col, exp(-fd * fd));
+    // Fewer of them at night
+    vCol.a = smoothstep(0.0, 0.06, f) * (1.0 - smoothstep(0.93, 1.0, f)) * smoothstep(2.0, 4.0, depth) * (1.0 - smoothstep(22.0, 32.0, depth)) * step(uNight * 0.55, aSeed.x);
+    gl_PointSize = vTurn.z = clamp((0.13 + aSeed.w * 0.07) * uScale / max(depth, 0.5), 2.0, 64.0);
+    gl_Position = vCol.a > 0.0 ? projectionMatrix * mv : vec4(2.0, 2.0, 2.0, 1.0);
+  }
+`;
+export const leafFrag = /* glsl */ `
+  varying vec4 vCol;
+  varying vec3 vTurn;
+  void main() {
+    vec2 q = gl_PointCoord * 2.0 - 1.0;
+    float c = cos(vTurn.x), s = sin(vTurn.x), soften = 2.5 / vTurn.z;
+    q = vec2(q.x * c - q.y * s, q.x * s + q.y * c);
+    float r = 1.0 - q.x * q.x * 1.15, edge = 0.5 * vTurn.y * r - abs(q.y); // pointed at both ends
+    float a = smoothstep(-soften, soften, edge) * step(0.0, r) * vCol.a;
+    if (a < 0.02) discard;
+    gl_FragColor = vec4(vCol.rgb * (q.y > 0.0 ? 1.0 : 0.72), a); // folded along the middle
+  }
+`;
+
+// ── Smoke from the workshop's chimney: thin where it leaves, then wide, torn and carried off ──
+export const smokeFrag = /* glsl */ `
+  uniform float uFace;
+  ${lightUniforms}
+  varying vec2 vUv;
+  varying vec3 vWorld;
+  varying float vDepth;
+  ${baked}
+  ${fogFn}
+  void main() {
+    float y = vUv.y, t = uTime;
+    // In world units from the mouth of the chimney. It climbs steadily, and leans further the higher it gets.
+    float up = y * 6.5, rise = up - t * 0.9;
+    float x = vUv.x * 8.0 - 1.6 - (0.12 + 0.5 * uBreeze) * pow(up, 1.35) * 0.42 - (soft(vec2(rise * 0.55, 4.0)) - 0.5) * 1.5 * min(up * 0.6, 1.0);
+    float wide = 0.13 + 0.2 * up;
+    // Puffs roll over each other and tear apart as they thin out
+    float n = soft(vec2(x * 1.5 + 9.0, rise * 1.3)), m = soft(vec2(x * 2.4 + n * 1.6, rise * 1.8 + 5.0));
+    float body = smoothstep(1.1, 0.05, abs(x) / wide + (n - 0.42) * 1.7) * smoothstep(0.02 + 0.3 * y, 0.66 + 0.1 * y, m);
+    float fd = vDepth * uFogDensity;
+    float a = body * smoothstep(0.0, 0.02, y) * pow(1.0 - y, 1.3) * 0.8 * exp(-fd * fd) * uFace;
+    if (a < 0.004) discard;
+    vec3 col = mix(vec3(dot(uFogLow, vec3(0.34))), uFogLow, 0.55) * 1.7 + uSky * 1.5 + airlight(toward(vWorld)) + warmth(0.8) * 0.22 * (1.0 - smoothstep(0.0, 0.25, y));
+    gl_FragColor = vec4(col, a);
   }
 `;
 

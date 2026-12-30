@@ -6,6 +6,19 @@ import * as S from "./shaders.js";
 
 export const pathX = (z) => 2.2 * Math.sin(z * 0.045) + 1.2 * Math.sin(z * 0.11 + 1.3);
 
+// The wind. The same function as wind() in shaders.js, for the things that are moved from here.
+export const wind = (x, z, t) => {
+  const p = x * 0.09 + z * 0.05 - t * 0.75;
+  const g = Math.max(0, Math.sin(p + 0.8 * Math.sin(p * 0.37 + 2)));
+  return 0.3 + 0.1 * Math.sin(p * 2.3 + z * 0.4) + g * g * (0.55 + 0.45 * Math.sin(p * 0.23 + 1));
+};
+// Smooth, never-repeating wavering between 0 and 1, for flames
+const waver = (t) => {
+  const at = (n) => { const s = Math.sin(n * 127.1) * 43758.5453; return s - Math.floor(s); };
+  const i = Math.floor(t), f = t - i;
+  return at(i) + (at(i + 1) - at(i)) * f * f * (3 - 2 * f);
+};
+
 const hex = (h) => new Vec3(((h >> 16) & 255) / 255, ((h >> 8) & 255) / 255, (h & 255) / 255);
 const rgb = (r, g, b) => new Vec3(r, g, b);
 export const C = {
@@ -162,6 +175,8 @@ export async function buildWorld({ quality = 1, onProgress = () => {}, note = ()
     uLightDir: { value: new Vec3(0.72, 0.7, 0) },
     uBill: { value: 0 },
     uBillRight: { value: new Vec3(1, 0, 0) },
+    uBreeze: { value: 0.4 },
+    uDrift: { value: 0 },
   };
 
   // ── Paint every texture, yielding between each so the page stays responsive ──
@@ -202,6 +217,8 @@ export async function buildWorld({ quality = 1, onProgress = () => {}, note = ()
     figure: ["paintFigure", 67, { W: q(448), H: q(1536) }],
     hand: ["paintHand", 71, { W: q(640), H: q(384) }],
     post: ["paintLanternPost", 73, { W: q(320), H: q(896) }],
+    lantern: ["paintLantern", 74, { W: q(224) }],
+    lanternB: ["paintLantern", 80, { W: q(224), tall: 1.08, string: 1.34 }],
     waypost: ["paintWaypost", 79, { W: q(512), H: q(1024) }],
     campfire: ["paintCampfire", 89, { W: q(1024), H: q(512) }],
     hollow: ["paintHollow", 113, { W: q(1024), H: q(640) }],
@@ -378,6 +395,18 @@ export async function buildWorld({ quality = 1, onProgress = () => {}, note = ()
     return h;
   };
 
+  // Lanterns swing from their hooks on the wind, and carry their light with them
+  const swinging = [];
+  const hang = (key, post, o) => {
+    const hook = anchorPos(post, "hook"), lamp = anchorPos(post, "lantern"), drop = hook.y - lamp.y;
+    const h = drop / (1 - packs[key].anchors.lantern[1]);
+    const item = place(key, hook.x, hook.y - h, post.z + 0.02, h, { flip: 1, sway: 0, glow: 0, seed: 0.5, ...o });
+    const beat = 2.7 + 0.5 * Math.sin(post.z * 7.7); // none of them keeps quite the same time
+    swinging.push({ item, hook, drop, beat, a: null, v: 0, carry: [] });
+    return item;
+  };
+  const carries = (v) => { swinging[swinging.length - 1].carry.push({ v, x: v.x, y: v.y }); }; // moves with the last lantern hung
+
   // Lanterns along the path; they light as the walker approaches
   let lside = 1;
   for (let z = -1; z > -150; z -= 7.6) {
@@ -387,15 +416,16 @@ export async function buildWorld({ quality = 1, onProgress = () => {}, note = ()
     // and the one that would hang in the walker's face at the lookout stands just short of it.
     const lz = Math.abs(z + 126) < 3.5 ? -127.6 : Math.abs(z + 16.2) < 1 ? -13.3 : z;
     const dx = 2.3 * lside; // far enough out that the lantern on its arm hangs at the path edge, not over it
-    const item = place("post", at(dx, lz), 0, lz, 2.9, { flip: -lside, sway: 0.15, glow: 0, shade: 1, rim: 0.4 });
+    const item = place("post", at(dx, lz), 0, lz, 2.9, { flip: -lside, sway: 0, glow: 0, shade: 1, rim: 0.4 });
     const pos = anchorPos(item, "lantern");
-    const l = addLight(pos, 1.0, { ignite: lz, item });
-    addHalo(pos, 2.6, C.warm, l);
+    const l = addLight(pos, 1.0, { ignite: lz, item: hang("lantern", item, { shade: 1, rim: 0.4 }) });
+    const halo = addHalo(pos, 2.6, C.warm, l);
+    carries(pos); carries(halo.mesh.position);
     lside = -lside;
   }
 
   // The lookout (about), the first stop past the arrival
-  place("lookout", at(8.5, -24), 0, -24, 3.9, { flip: -1, sway: 0, glow: 1 });
+  place("lookout", at(8.5, -24), 0, -24, 3.9, { flip: -1, sway: 1, glow: 1 }); // only its pine moves
 
   // The grove: one tree per project, its height grown from its impact
   const trees = {};
@@ -413,8 +443,9 @@ export async function buildWorld({ quality = 1, onProgress = () => {}, note = ()
   const wpX = at(WAYPOST.dx, WAYPOST.z);
   const post = place("waypost", wpX, 0, WAYPOST.z, 4.1, { flip: 1, sway: 0, shade: 1.05, glow: 1, rim: 0.8 });
   const postLamp = anchorPos(post, "lantern");
-  const postLight = addLight(postLamp.clone().add(new Vec3(0, 0, 0.35)), 1.35, { ignite: WAYPOST.z + 4, item: post });
-  addHalo(postLamp, 2.4, C.warm, postLight);
+  const postLight = addLight(postLamp.clone().add(new Vec3(0, 0, 0.35)), 1.35, { ignite: WAYPOST.z + 4, item: hang("lanternB", post, { shade: 1.05, rim: 0.8 }) });
+  carries(postLight.pos);
+  carries(addHalo(postLamp, 2.4, C.warm, postLight).mesh.position);
   const BH = 0.44, GAP = 0.09, topY = 3.12 - BH;
   const grove = BOARDS.map((b, i) => {
     const key = "board" + i;
@@ -437,6 +468,9 @@ export async function buildWorld({ quality = 1, onProgress = () => {}, note = ()
   const porch = anchorPos(cabin, "lantern");
   addHalo(porch, 1.6, C.warm, addLight(porch.clone().add(new Vec3(0, 0, 0.5)), 0.7, { ignite: -104 + 3 }));
 
+  // Smoke from its chimney
+  const smokeAt = anchorPos(cabin, "chimney");
+
   // A hand around a tree near the workshop. It lets go when you come close.
   // The tree stands left of the path; the fingers reach around its right edge, toward you.
   const handTreeZ = -94.5, handTreeX = at(-5.2, handTreeZ);
@@ -457,7 +491,7 @@ export async function buildWorld({ quality = 1, onProgress = () => {}, note = ()
   const fireLight = addLight(new Vec3(fireX, 0.9, -149.6), 4.6, { ignite: -150 + 30, flick: 2.2 });
   addHalo(new Vec3(fireX, 0.8, -149.9), 6.5, C.warm, fireLight);
   const flame = add(new Mesh(standing, new Material({
-    uniforms: { uTime: common.uTime, uWarm: { value: C.warm }, uEmber: { value: C.ember }, uFire: { value: 0 } }, vert: S.flameVert, frag: S.flameFrag, blend: "add",
+    uniforms: { uTime: common.uTime, uBreeze: common.uBreeze, uWarm: { value: C.warm }, uEmber: { value: C.ember }, uFire: { value: 0 } }, vert: S.flameVert, frag: S.flameFrag, blend: "add",
   }), 6));
   flame.position.set(fireX, 0.12, -149.95);
   flame.scale.set(1.5, 1.75, 1);
@@ -543,7 +577,9 @@ export async function buildWorld({ quality = 1, onProgress = () => {}, note = ()
     m[o] = it.w * it.flip; m[o + 5] = it.h; m[o + 10] = 1; m[o + 12] = it.x; m[o + 13] = it.y; m[o + 14] = it.z; m[o + 15] = 1;
   };
   for (const g of Object.values(groups)) {
-    const n = g.items.length;
+    const n = g.items.length, hung = /^lantern/.test(g.key), still = /^rocks/.test(g.key);
+    if (still) for (const it of g.items) it.sway = 0;
+    const moves = !hung && g.items.some((it) => it.sway > 0);
     g.matrix = { data: new Float32Array(n * 16), size: 16, step: 1, live: true };
     g.a1 = { data: new Float32Array(n * 4), size: 4, step: 1, live: true };
     g.a2 = { data: new Float32Array(n * 4), size: 4, step: 1, live: true };
@@ -552,8 +588,8 @@ export async function buildWorld({ quality = 1, onProgress = () => {}, note = ()
       g.a1.data.set([it.shade, it.seed, it.sway, it.emit], i * 4);
       g.a2.data.set([it.opacity, it.flip, it.glow, it.rim], i * 4);
     });
-    const mesh = add(new Mesh(trimmed(g.pk.hull).extend({ instanceMatrix: g.matrix, aP1: g.a1, aP2: g.a2 }, n), new Material({
-      uniforms: { ...common, map: { value: g.tex }, uRimPx: { value: g.rimPx }, uSkin: { value: g.pk.skin || 0 }, uBase: { value: NOW.base }, uMoon: { value: NOW.moon } },
+    const mesh = add(new Mesh(trimmed(g.pk.hull, moves ? 6 : 1).extend({ instanceMatrix: g.matrix, aP1: g.a1, aP2: g.a2 }, n), new Material({
+      uniforms: { ...common, map: { value: g.tex }, uRimPx: { value: g.rimPx }, uSkin: { value: g.pk.skin || 0 }, uRoot: { value: g.key === "lookout" ? 0.47 : 0 }, uHang: { value: hung ? 1 : 0 }, uBase: { value: NOW.base }, uMoon: { value: NOW.moon } },
       vert: S.cutoutVert, frag: S.cutoutFrag, cutout: true,
     })));
     mesh.cull = false;
@@ -615,11 +651,31 @@ export async function buildWorld({ quality = 1, onProgress = () => {}, note = ()
     ffSeed.set([rnd(), rnd(), rnd(), rnd()], i * 4);
   }
   const ffMat = new Material({
-    uniforms: { uTime: common.uTime, uCamZ: { value: 0 }, uScale: { value: 800 }, uGlow: { value: C.glow }, uNight: common.uNight },
+    uniforms: { uTime: common.uTime, uDrift: common.uDrift, uCamZ: { value: 0 }, uScale: { value: 800 }, uGlow: { value: C.glow }, uNight: common.uNight },
     vert: S.fireflyVert, frag: S.fireflyFrag, blend: "add",
   });
   const points = (pos, seed) => new Geometry({ position: { data: pos, size: 3 }, aSeed: { data: seed, size: 4 } }, { points: true, count: pos.length / 3 });
   add(new Mesh(points(ffPos, ffSeed), ffMat, 8)).cull = false;
+
+  // ── Leaves on the wind, sparks over the fire, and smoke from the chimney ──
+  const seeds = (n, x, y0, y1, z) => {
+    const pos = new Float32Array(n * 3), seed = new Float32Array(n * 4);
+    for (let i = 0; i < n; i++) { pos.set([X(-x, x), X(y0, y1), X(0, z)], i * 3); seed.set([xr(), xr(), xr(), xr()], i * 4); }
+    return points(pos, seed);
+  };
+  const leafMat = new Material({
+    uniforms: { ...common, uMoon: { value: NOW.moon }, uCamZ: ffMat.uniforms.uCamZ, uScale: ffMat.uniforms.uScale }, vert: S.leafVert, frag: S.leafFrag, blend: "normal",
+  });
+  add(new Mesh(seeds(quality < 1 ? 48 : 80, 11, 5, 10, 34), leafMat, 4)).cull = false;
+  const sparks = add(new Mesh(seeds(40, 0, 0, 0, 0), new Material({
+    uniforms: { uTime: common.uTime, uBreeze: common.uBreeze, uScale: ffMat.uniforms.uScale, uFire: flame.material.uniforms.uFire }, vert: S.sparkVert, frag: S.sparkFrag, blend: "add",
+  }), 7));
+  sparks.position.copy(flame.position);
+  sparks.cull = false;
+  const smoke = add(new Mesh(standing, new Material({ uniforms: { ...common, uFace: { value: 1 } }, vert: S.mistVert, frag: S.smokeFrag, blend: "normal" }), 2));
+  smoke.scale.set(8, 6.5, 1);
+  smoke.position.set(smokeAt.x + 8 * 0.3, smokeAt.y - 0.12, smokeAt.z - 0.1);
+  edgeOn.push(smoke);
 
   // ── Watchers: eyes in the far canopy, seen from the signpost ──
   const WP = 170;
@@ -642,13 +698,13 @@ export async function buildWorld({ quality = 1, onProgress = () => {}, note = ()
   for (const z of [-86, -98, -112, -122, -134, -146]) {
     const side = rnd() < 0.5 ? -1 : 1;
     const m = add(new Mesh(flat, new Material({
-      uniforms: { uOpen: { value: 0 }, uAlpha: { value: 0 }, uGlow: { value: C.glow } }, vert: S.eyesVert, frag: S.eyesFrag, blend: "add",
+      uniforms: { uOpen: { value: 0 }, uAlpha: { value: 0 }, uGaze: { value: 0 }, uGlow: { value: C.glow } }, vert: S.eyesVert, frag: S.eyesFrag, blend: "add",
     }), 9));
     const s = R(0.42, 0.62);
     m.position.set(at(side * R(5, 11), z), R(0.45, 2.3), z);
     m.scale.set(s, s / 3, 1);
     facers.push(m);
-    eyes.push({ mesh: m, open: 0, alpha: 0, next: R(1, 5), blink: 0, gone: false, shy: 0 });
+    eyes.push({ mesh: m, open: 0, alpha: 0, next: R(1, 5), blink: 0, gone: false, shy: 0, gaze: 0, turn: 0, glance: 0 });
   }
 
   // ── Per-frame update ──
@@ -689,6 +745,20 @@ export async function buildWorld({ quality = 1, onProgress = () => {}, note = ()
   function update(t, dt, cam, pointer) {
     common.uTime.value = t;
     const camZ = cam.position.z;
+    // The wind where the walker stands. It moves the air itself: mist, smoke, flames, light through the crowns
+    const here = wind(cam.position.x, camZ - 6, t);
+    common.uBreeze.value += (here - common.uBreeze.value) * Math.min(1, dt * 2.5);
+    common.uDrift.value += common.uBreeze.value * dt;
+    // Each lantern is a small pendulum that the gusts push and let go
+    for (const s of swinging) {
+      if (s.a !== null && Math.abs(s.item.z - camZ) > 60) continue;
+      const push = 0.2 * (wind(s.hook.x, s.hook.z, t) - 0.25);
+      if (s.a === null) s.a = push;
+      s.v += ((push - s.a) * s.beat * s.beat - s.v * 0.5) * dt;
+      s.a += s.v * dt;
+      setP1(s.item, 2, s.a);
+      for (const c of s.carry) { c.v.x = c.x + Math.sin(s.a) * s.drop; c.v.y = c.y + (1 - Math.cos(s.a)) * s.drop; }
+    }
     // The day turns as you walk
     night = nightAt(camZ);
     common.uNight.value = night;
@@ -728,7 +798,10 @@ export async function buildWorld({ quality = 1, onProgress = () => {}, note = ()
     }
     const wake = sm(0.2, 0.55, night); // the forest's own light comes up as night falls
     for (const l of lights) {
-      const fl = 0.86 + 0.08 * Math.sin(t * 7.3 + l.seed) + 0.06 * Math.sin(t * 13.1 + l.seed * 2) * l.flick;
+      // Flames waver, and duck now and then; the forest's own light only breathes
+      const fl = l.base < 0 ? 0.86 + 0.1 * Math.sin(t * 0.8 + l.seed)
+        : 0.82 + 0.13 * waver(t * 2.1 + l.seed) + 0.1 * (waver(t * 7.5 + l.seed * 3) - 0.3) * l.flick - 0.25 * Math.max(0, waver(t * 0.9 + l.seed * 7) - 0.75) * (l.flick - 0.5);
+      if (l === fireLight) { l.pos.x = fireX + (waver(t * 3.1) - 0.5) * 0.3; l.pos.y = 0.8 + waver(t * 4.3 + 50) * 0.3; }
       l.now = l.base * l.lit * fl * (l.boost ?? 1) * (l.base < 0 ? wake : 1);
       if (l.item) setP1(l.item, 3, l.lit * fl * (l.boost ?? 1));
       if (l.halo) {
@@ -740,7 +813,7 @@ export async function buildWorld({ quality = 1, onProgress = () => {}, note = ()
     }
     {
       const d = Math.max(0, camZ - flame.position.z);
-      flame.material.uniforms.uFire.value = fireLight.lit * Math.exp(-Math.pow(d * NOW.density * 0.8, 2));
+      flame.material.uniforms.uFire.value = fireLight.lit * (0.55 + 0.5 * fireLight.now / fireLight.base) * Math.exp(-Math.pow(d * NOW.density * 0.8, 2));
     }
     // Pick the lights that matter most to the view: near a point a few steps ahead, in reach, and not too faint
     ranked.length = 0;
@@ -807,9 +880,14 @@ export async function buildWorld({ quality = 1, onProgress = () => {}, note = ()
         if (pointer && e.screen && Math.hypot(pointer.x - e.screen.x, pointer.y - e.screen.y) < 70) e.shy = 2.5;
         e.shy = Math.max(0, e.shy - dt);
         e.next -= dt;
-        if (e.next < 0) { e.blink = 0.18; e.next = R(2.5, 7); }
+        if (e.next < 0) { e.blink = 0.15; e.next = rnd() < 0.25 ? 0.32 : R(2.5, 7); } // sometimes twice in a row
         e.blink = Math.max(0, e.blink - dt);
       }
+      // They glance around, but keep coming back to the walker, and hold still once you are near
+      if ((e.glance -= dt) < 0) { e.turn = d > 16 && rnd() < 0.55 ? R(-1, 1) : 0; e.glance = e.turn ? R(0.5, 1.6) : R(1.5, 4); }
+      const toward = Math.max(-1, Math.min(1, (cam.position.x - e.mesh.position.x) / 9));
+      e.gaze += ((e.turn || toward) - e.gaze) * Math.min(1, dt * 14);
+      e.mesh.material.uniforms.uGaze.value = e.gaze;
       const openT = e.gone || e.shy > 0 || e.blink > 0 ? 0 : 1;
       e.open += (openT - e.open) * Math.min(1, dt * (openT ? 5 : 16));
       e.mesh.material.uniforms.uOpen.value = e.open;
@@ -860,7 +938,7 @@ export async function buildWorld({ quality = 1, onProgress = () => {}, note = ()
     for (const b of grove) {
       const on = b === hovered ? 1 : 0;
       b.hover += (on - b.hover) * Math.min(1, dt * (on ? 10 : 5));
-      const flick = 0.95 + 0.05 * Math.sin(t * 9 + b.w);
+      const flick = 0.93 + 0.09 * waver(t * 3 + b.w * 9);
       setP1(b.item, 3, (0.12 + 0.58 * b.lit + 0.32 * b.hover) * flick);
       setP2(b.item, 2, b.hover * 1.5);
       if (b.link) {
@@ -909,6 +987,7 @@ export async function buildWorld({ quality = 1, onProgress = () => {}, note = ()
     // Glows that are out are not drawn either
     for (const m of facers) { const u = m.material.uniforms, k = u.uIntensity || u.uAlpha || u.uFire; m.visible = !k || k.value > 0.002; }
     watchers.visible = revealT > 0;
+    sparks.visible = flame.visible;
     return { hovered };
   }
 

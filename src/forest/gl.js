@@ -52,15 +52,21 @@ export class Camera {
     this.proj.set([f / aspect, 0, 0, 0, 0, f, 0, 0, 0, 0, (this.near + this.far) * d, -1, 0, 0, 2 * this.near * this.far * d, 0]);
     mul(this.viewProj, this.proj, this.view);
   }
-  lookAt(tx, ty, tz) {
+  // roll tilts the head, in radians
+  lookAt(tx, ty, tz, roll = 0) {
     const { x, y, z } = this.position;
     let bx = x - tx, by = y - ty, bz = z - tz;
     let l = Math.hypot(bx, by, bz) || 1; bx /= l; by /= l; bz /= l;
     let rx = bz, rz = -bx; // up (0, 1, 0) x back
     l = Math.hypot(rx, rz) || 1; rx /= l; rz /= l;
-    const ux = by * rz, uy = bz * rx - bx * rz, uz = -by * rx;
-    this.world.set([rx, 0, rz, 0, ux, uy, uz, 0, bx, by, bz, 0, x, y, z, 1]);
-    this.view.set([rx, ux, bx, 0, 0, uy, by, 0, rz, uz, bz, 0, -(rx * x + rz * z), -(ux * x + uy * y + uz * z), -(bx * x + by * y + bz * z), 1]);
+    let ux = by * rz, uy = bz * rx - bx * rz, uz = -by * rx, ry = 0;
+    if (roll) {
+      const c = Math.cos(roll), s = Math.sin(roll), [ax, az] = [rx, rz];
+      rx = ax * c + ux * s; ry = uy * s; rz = az * c + uz * s;
+      ux = ux * c - ax * s; uy *= c; uz = uz * c - az * s;
+    }
+    this.world.set([rx, ry, rz, 0, ux, uy, uz, 0, bx, by, bz, 0, x, y, z, 1]);
+    this.view.set([rx, ux, bx, 0, ry, uy, by, 0, rz, uz, bz, 0, -(rx * x + ry * y + rz * z), -(ux * x + uy * y + uz * z), -(bx * x + by * y + bz * z), 1]);
     mul(this.viewProj, this.proj, this.view);
   }
 }
@@ -94,15 +100,24 @@ export function plane(lift = 0, rows = 1) {
 }
 
 // The same plane, standing, cut in close around a drawing. hull: its [left, right] at each height, bottom to top, 0 to 1.
-export function trimmed(hull) {
+// cols: how many strips it is also cut into from side to side, so boughs can move on their own.
+export function trimmed(hull, cols = 1) {
   const n = hull.length, pos = [], uv = [], idx = [], spare = 0.012; // a little room for the soft edge
+  let below = null;
   for (let i = 0; i <= n; i++) {
     // Each corner clears the steps above and below it
     const a = hull[Math.max(0, i - 1)], b = hull[Math.min(n - 1, i)];
     const l = Math.max(0, Math.min(a[0], b[0]) - spare), r = Math.min(1, Math.max(a[1], b[1]) + spare);
-    pos.push(l - 0.5, i / n, 0, r - 0.5, i / n, 0);
-    uv.push(l, i / n, r, i / n);
-    if (i < n) { const k = i * 2; idx.push(k, k + 1, k + 2, k + 1, k + 3, k + 2); }
+    const row = [l], first = pos.length / 3;
+    for (let c = 1; c < cols; c++) if (c / cols > l + 0.01 && c / cols < r - 0.01) row.push(c / cols);
+    row.push(r);
+    for (const x of row) { pos.push(x - 0.5, i / n, 0); uv.push(x, i / n); }
+    // Stitch this row to the one below it, always taking the nearer corner next
+    if (below) for (let j = 0, k = 0; j < below.row.length - 1 || k < row.length - 1;) {
+      const up = j === below.row.length - 1 || (k < row.length - 1 && row[k + 1] < below.row[j + 1]);
+      idx.push(below.first + j, first + k, up ? first + ++k : below.first + ++j);
+    }
+    below = { row, first };
   }
   return new Geometry({ position: { data: new Float32Array(pos), size: 3 }, uv: { data: new Float32Array(uv), size: 2 } },
     { index: { data: new Uint16Array(idx) }, count: idx.length });
