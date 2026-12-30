@@ -164,7 +164,7 @@
 
     <div class="article-body mt-14">
 <p>I rebuilt my portfolio, and it walks you through a forest.</p>
-<p>Scroll the <a href="/">homepage</a> and you walk a path from a golden afternoon into night. Each stop on the path is a section of the page: what I do, the work, DateNight, the tools I build, a little about me, and a campfire at the end where you can say hello. It started out on three.js. In December 2026 I replaced that with a small WebGL2 renderer that only does what this forest needs, which made the download about five times smaller. The rest of the site is plain HTML.</p>
+<p>Scroll the <a href="/">homepage</a> and you walk a path from a golden afternoon into night. Each stop on the path is a section of the page: what I do, the work, DateNight, the tools I build, a little about me, and a campfire at the end where you can say hello. It started out on three.js. In December 2026 I replaced that with a small WebGL2 renderer that only does what this forest needs, which made the download about four times smaller. The rest of the site is plain HTML.</p>
 <p>I wanted the first page to be memorable and every other page to be calm and easy to read. So the forest lives only on the homepage. Every case study is a plain, light page.</p>
 
 <h2>No texture files</h2>
@@ -212,7 +212,7 @@ out[dst + x + 3] = a;                           <span class="c">// mask</span></
   <li><strong>You can opt out.</strong> &ldquo;Skip the walk&rdquo; stops rendering, and the page remembers the choice.</li>
   <li><strong>Words first.</strong> The scene starts loading only after the text has painted. Until it&rsquo;s ready, you see a still of the same view.</li>
   <li><strong>No big first frame.</strong> Shaders compile in the background where the browser supports it, and textures go to the GPU a couple at a time.</li>
-  <li><strong>Small for what it is.</strong> The whole forest is about 35 KB of code, gzipped.</li>
+  <li><strong>Small for what it is.</strong> The whole forest is about 40 KB of code, gzipped.</li>
 </ul>
 <p>The homepage also comes in German and French. All three are generated from one template, so the forest is the same in every language.</p>
 

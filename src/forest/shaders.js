@@ -1,5 +1,6 @@
 // shaders.js: how the forest is lit.
-// All colours are display (sRGB) values; the renderer writes them straight to the screen.
+// Colours are display (sRGB) values, except that lights may go past 1: up to 2 is kept, and the
+// finishing pass (post.js) turns the excess into glow.
 
 import { NOISE_TILE } from "./paint.js";
 
@@ -22,7 +23,7 @@ const common = /* glsl */ `
 `;
 
 const lightUniforms = /* glsl */ `
-  uniform vec4 uLights[${MAX_LIGHTS}];
+  uniform vec4 uLights[${MAX_LIGHTS}]; // place, and strength: below zero it is the forest's own green light
   uniform float uLightN;    // how many of them are lit
   uniform vec3 uWarm;
   uniform vec3 uGlow;
@@ -32,29 +33,42 @@ const lightUniforms = /* glsl */ `
   uniform float uTime;
   uniform float uNight;     // 0 = late afternoon, 1 = deep night
   uniform vec3 uLightDir;   // where edge light comes from (low sun by day, moon by night)
+  uniform vec3 uCam;
+  uniform vec3 uSunDir;     // toward the sun or the moon, in the world
+  uniform vec3 uScatter;    // how the air lights up when you look toward it
+  uniform vec3 uSky;        // light falling from the open sky
+  uniform vec3 uFacing;     // the way cutouts face: toward the walker
 `;
 
-// The baked version of fbm(), for the layers that overlap many times over
+// The baked versions of fbm() and vnoise(): one texture read each, and calm in the distance
 const baked = /* glsl */ `
   uniform sampler2D uNoise;
   float soft(vec2 p) { return texture2D(uNoise, p / ${NOISE_TILE.toFixed(1)}).r; }
+  float fine(vec2 p) { return texture2D(uNoise, p / ${(NOISE_TILE * 16).toFixed(1)}).g; }
 `;
 
-// Fog: exponential-squared with depth, plus mist that settles near the ground
+// Fog: exponential-squared with depth, plus mist that settles near the ground. Air between the
+// walker and the sun (or moon) is lit by it, so the haze warms toward the light.
 const fogFn = /* glsl */ `
-  vec3 applyFog(vec3 col, float depth, float y, float keep) {
+  float toward(vec3 p) { return max(dot(normalize(p - uCam), uSunDir), 0.0); }
+  vec3 airlight(float s) { float s2 = s * s, s4 = s2 * s2; return uScatter * (s4 * 0.45 + s4 * s4 * s4 * s4 * 0.55); }
+  vec3 applyFog(vec3 col, vec3 p, float depth, float s, float keep) {
     float fd = depth * uFogDensity;
     float fog = 1.0 - exp(-fd * fd);
-    float low = (1.0 - smoothstep(0.0, 3.5, y)) * smoothstep(3.0, 28.0, depth);
+    float low = (1.0 - smoothstep(0.0, 3.5, p.y)) * smoothstep(3.0, 28.0, depth);
     fog = clamp(fog + low * mix(0.1, 0.3, uNight), 0.0, 1.0);
-    return mix(col, mix(uFog, uFogLow, low), fog * (1.0 - keep));
+    return mix(col, mix(uFog, uFogLow, low) + airlight(s), fog * (1.0 - keep));
   }
-  float warmAt(vec3 p, float falloff) {
-    float acc = 0.0;
+  // Lantern light: peach close to the flame, falling to ember further out
+  vec3 warmth(float w) { return mix(vec3(0.95, 0.42, 0.2), uWarm * vec3(1.0, 0.93, 0.8), smoothstep(0.15, 1.6, w)); }
+  // x: lantern light, y: the forest's green light
+  vec2 lightAt(vec3 p, float falloff) {
+    vec2 acc = vec2(0.0);
     for (int i = 0; i < ${MAX_LIGHTS}; i++) {
       if (float(i) >= uLightN) break;
       vec3 d = uLights[i].xyz - p;
-      acc += uLights[i].w / (1.0 + dot(d, d) * falloff);
+      float k = uLights[i].w / (1.0 + dot(d, d) * falloff);
+      acc += vec2(max(k, 0.0), max(-k, 0.0));
     }
     return acc;
   }
@@ -103,8 +117,9 @@ export const cutoutFrag = /* glsl */ `
   varying float vDepth;
   varying vec4 vP1;
   varying vec4 vP2;
-  ${common}
+  ${baked}
   ${fogFn}
+  float edge(float x) { return smoothstep(0.3, 0.7, x); } // a crisp band, without stair-steps along it
   void main() {
     vec4 t = texture2D(map, vUv);
     float a = t.a * vP2.x;
@@ -112,62 +127,74 @@ export const cutoutFrag = /* glsl */ `
     vec2 texel = 1.0 / vec2(textureSize(map, 0));
     float flip = vP2.y;
 
-    // Moonlight: an edge is lit where the silhouette ends toward the moon (upper right)
+    // Sun or moon: an edge is lit where the silhouette ends toward it (upper right)
     vec2 mo = vec2(uLightDir.x * flip, uLightDir.y) * uRimPx * texel;
     float day = 1.0 - uNight;
     float rim = t.a * (1.0 - texture2D(map, vUv + mo).a);
     float rimWide = t.a * (1.0 - texture2D(map, vUv + mo * 3.0).a);
+    float s = toward(vWorld);        // 1 when looking straight at the light through this
+    float s4 = s * s * s * s;
 
     // Painterly body: dark, mottled, never flat
-    float n = fbm(vWorld.xy * vec2(1.3, 0.7) + vP1.y * 13.0);
-    float grain = vnoise(vWorld.xy * 11.0 + vP1.y * 5.0);
-    vec3 col = uBase * vP1.x * (0.7 + 0.6 * n);
+    float n = soft(vWorld.xy * vec2(1.3, 0.7) + vP1.y * 13.0);
+    float grain = fine(vWorld.xy * 11.0 + vP1.y * 5.0);
+    vec3 col = uBase * vP1.x * (0.6 + 0.8 * n);
+    // The open sky lights the crowns; below them it gets darker toward the ground
+    float up = smoothstep(1.0, 20.0, vWorld.y);
+    col += uSky * (0.25 + 0.75 * up) * (0.55 + 0.9 * n) * (0.88 + 0.24 * grain);
     col *= 1.0 - t.b * 0.6;
-    col += uMoon * mix(0.09, 0.035, uNight) * smoothstep(2.0, 22.0, vWorld.y);
 
-    // Cel-banded moon rim, cold teal-white
-    // Moonlight falls on the canopy; trunks below stay in shadow
+    // Cel-banded rim. It falls on the canopy; trunks below stay in shadow
     float high = 0.25 + 0.75 * smoothstep(1.5, 14.0, vWorld.y);
-    float band = step(0.5, rim) * 0.42 + step(0.5, rimWide) * 0.05;
-    col += uMoon * band * high * vP2.w * (0.45 + 0.7 * grain);
+    float band = edge(rim) * 0.42 + edge(rimWide) * 0.05;
+    col += uMoon * band * high * vP2.w * (0.45 + 0.7 * grain) * (1.0 + 0.9 * s4 * day);
     // By day, whole faces that turn toward the low sun catch warm light (gives each leaf mass volume)
-    float broad = t.a * (1.0 - texture2D(map, vUv + mo * 7.0).a);
-    float broad2 = t.a * (1.0 - texture2D(map, vUv + mo * 16.0).a);
-    col += uMoon * (broad * 0.16 + broad2 * 0.08) * day * vP2.w * (0.6 + 0.6 * grain) * (1.0 - t.b * 0.7);
+    if (day > 0.02) {
+      float broad = t.a * (1.0 - texture2D(map, vUv + mo * 7.0).a);
+      float broad2 = t.a * (1.0 - texture2D(map, vUv + mo * 16.0).a);
+      col += uMoon * (broad * 0.17 + broad2 * 0.09) * day * vP2.w * (0.5 + 0.8 * grain) * (1.0 - t.b * 0.7);
+      // Leaves with the sun behind them let a little of it through
+      col += uScatter * s4 * day * up * (0.1 + 0.25 * n);
+    }
 
     // Highlight: a grove tree whose sign is hovered lights its whole outline in jungle green
     float hl = max(0.0, vP2.z - 2.4);
-    col += uGlow * hl * (step(0.5, rim) * 0.32 + step(0.5, rimWide) * 0.16 + 0.025);
+    col += uGlow * hl * (edge(rim) * 0.32 + edge(rimWide) * 0.16 + 0.025);
 
-    // Lantern light, with a warm rim on the side that faces the flame
+    // Lantern light: it falls on faces turned to the flame, and rims whatever stands in front of it
     vec2 wdir = vec2(0.0);
-    float wsum = 0.0;
+    float wsum = 0.0, front = 0.0, green = 0.0;
     for (int i = 0; i < ${MAX_LIGHTS}; i++) {
       if (float(i) >= uLightN) break;
       vec3 d = uLights[i].xyz - vWorld;
-      float k = uLights[i].w / (1.0 + dot(d, d) * 0.22);
+      float r2 = dot(d, d), w = uLights[i].w, face = smoothstep(-0.8, 1.6, dot(d, uFacing));
+      if (w < 0.0) { green -= w * (0.35 + 0.65 * face) / (1.0 + r2 * 0.3); continue; }
+      float k = w / (1.0 + r2 * 0.22);
       wsum += k;
+      front += w * face / (1.0 + r2 * 0.12);
       wdir += normalize(d.xy + vec2(1e-4)) * k;
     }
+    col += uGlow * min(green, 1.6) * (0.04 + 0.24 * n) * (0.6 + 0.8 * grain) * (1.0 - t.b * 0.7);
     if (wsum > 0.02) {
       vec2 wd = normalize(wdir + vec2(1e-4));
       float aw = texture2D(map, vUv + vec2(wd.x * flip, wd.y) * uRimPx * 1.4 * texel).a;
       float wrim = t.a * (1.0 - aw);
-      col += uWarm * (min(wsum, 2.5) * 0.05 + step(0.5, wrim) * min(wsum, 1.6) * 0.55 * (0.35 + 0.65 * vP2.w));
+      col += warmth(front) * min(front, 2.0) * (0.03 + 0.17 * n) * (0.8 + 0.4 * grain) * (1.0 - t.b * 0.75);
+      col += warmth(wsum) * edge(wrim) * min(wsum, 1.6) * 0.5 * (0.35 + 0.65 * vP2.w);
     }
 
     // Emissive warm (lantern paper, windows, embers)
     float emit = clamp(t.r * vP1.w, 0.0, 1.0);
-    vec3 paper = uWarm * (1.05 + 0.25 * grain);
+    vec3 paper = uWarm * vec3(1.42, 1.24, 1.03) * (0.92 + 0.25 * grain);
     col = mix(col, paper, emit);
 
     // Bioluminescence (jungle)
     float pulse = 0.72 + 0.28 * sin(uTime * 1.6 + vWorld.x * 1.3 + vWorld.y * 0.9);
     // Spirit light is faint by day and wakes as night falls
     float gl = t.g * vP2.z * pulse * (0.28 + 0.72 * smoothstep(0.15, 0.6, uNight));
-    col += uGlow * gl * 1.15;
+    col += uGlow * gl * 1.25;
 
-    col = applyFog(col, vDepth, vWorld.y, clamp(max(gl * 0.8, emit * 0.85), 0.0, 1.0));
+    col = applyFog(col, vWorld, vDepth, s, clamp(max(gl * 0.8, emit * 0.85), 0.0, 1.0));
     gl_FragColor = vec4(col, a);
   }
 `;
@@ -184,6 +211,7 @@ export const skyFrag = /* glsl */ `
   uniform vec3 uCamFwd;
   uniform vec2 uTanHalf;
   uniform vec3 uTop;
+  uniform vec3 uMid;
   uniform vec3 uHorizon;
   uniform vec3 uHalo;
   uniform vec3 uRidge0;
@@ -191,12 +219,16 @@ export const skyFrag = /* glsl */ `
   uniform vec3 uRidge2;
   uniform float uSunH;
   uniform float uSunA;
+  uniform float uDusk;      // the glow the sun leaves behind after it has set
   uniform float uMoonA;
   uniform vec3 uSun;
   uniform vec3 uMoon;
   ${lightUniforms}
   varying vec2 vUv;
   ${common}
+  ${baked}
+  ${fogFn}
+  float cloudy(vec2 p) { return textureLod(uNoise, p / ${NOISE_TILE.toFixed(1)}, 0.0).r; }
   // Sharp-crested mountains: ridged noise
   float ridged(float x, float seed) {
     float v = 0.0, a = 0.55;
@@ -227,64 +259,77 @@ export const skyFrag = /* glsl */ `
     vec2 p = vec2(az, el);
     float horizon = -0.008;
     float h = el - horizon;
-    vec3 col = mix(uHorizon, uTop, smoothstep(-0.02, 0.6, h));
+    vec3 col = mix(mix(uHorizon, uMid, smoothstep(-0.01, 0.2, h)), uTop, smoothstep(0.1, 0.62, h));
 
+    // Each layer is only worked out where it can be seen
     // Stars, sparse and faint, only at night
-    vec2 g = p * 70.0;
-    float s = hash(floor(g));
-    float tw = 0.6 + 0.4 * sin(uTime * (1.0 + s * 3.0) + s * 40.0);
-    float star = step(0.992, s) * smoothstep(0.22, 0.0, length(fract(g) - 0.5)) * tw;
-    col += vec3(0.78, 0.9, 0.86) * star * smoothstep(0.08, 0.45, h) * 0.7 * smoothstep(0.5, 0.9, uNight);
+    if (uNight > 0.5) {
+      vec2 g = p * 70.0;
+      float s = hash(floor(g));
+      float tw = 0.6 + 0.4 * sin(uTime * (1.0 + s * 3.0) + s * 40.0);
+      float star = step(0.992, s) * smoothstep(0.22, 0.0, length(fract(g) - 0.5)) * tw;
+      col += vec3(0.78, 0.9, 0.86) * star * smoothstep(0.08, 0.45, h) * 0.85 * smoothstep(0.5, 0.9, uNight);
+    }
 
     // The sun: low on the right, sinking behind the mountains as you walk
     vec2 sc = vec2(0.42, horizon + uSunH);
     float sd = length(p - sc);
-    col += uHalo * (exp(-sd * 2.4) * 0.42 + exp(-sd * 8.0) * 0.45) * uSunA;
-    col = mix(col, vec3(1.0, 0.95, 0.84), smoothstep(0.05, 0.047, sd) * uSunA);
+    col += uHalo * (exp(-sd * 2.6) * 0.34 * uDusk + exp(-sd * 8.0) * 0.5 * uSunA);
+    // Afterglow: a band of light along the horizon where it went down
+    col += uHalo * exp(-abs(az - sc.x) * 1.5) * exp(-max(h, 0.0) * 9.0) * 0.3 * uDusk;
+    col = mix(col, vec3(1.95, 1.7, 1.25), smoothstep(0.05, 0.046, sd) * uSunA);
 
     // The moon, low and large, a little peach in its halo
     vec2 mc = vec2(0.15, 0.26);
     float md = length(p - mc);
     float R = 0.072;
     col += uHalo * (exp(-md * 5.0) * 0.22 + exp(-md * 16.0) * 0.32) * uMoonA;
-    float mot = fbm((p - mc) * 26.0 + 3.0);
-    vec3 moon = mix(vec3(0.95, 0.92, 0.85), vec3(0.8, 0.79, 0.74), smoothstep(0.35, 0.75, mot));
-    col = mix(col, moon, smoothstep(R, R - 0.0025, md) * uMoonA);
+    if (md < R) {
+      float mot = fbm((p - mc) * 26.0 + 3.0);
+      vec3 moon = mix(vec3(1.04, 1.0, 0.92), vec3(0.72, 0.72, 0.69), smoothstep(0.32, 0.72, mot));
+      col = mix(col, moon, smoothstep(R, R - 0.0025, md) * uMoonA);
+    }
 
     // Slow cloud, edges lit where they pass the sun or moon
-    vec2 cp = vec2(az * 1.2 + uTime * 0.006, el * 3.6);
-    float c = fbm(cp * 2.2 + vec2(0.0, 2.0));
-    c = smoothstep(0.52, 0.78, c) * smoothstep(0.05, 0.22, h) * (1.0 - smoothstep(0.4, 0.62, h));
-    vec3 cloudBase = mix(mix(uHorizon, uTop, 0.35) * 1.08, uTop * 1.6 + 0.01, uNight);
-    vec3 cloud = mix(cloudBase, uHalo * mix(0.95, 0.55, uNight), max(exp(-md * 4.0) * uMoonA, exp(-sd * 3.0) * uSunA));
-    col = mix(col, cloud, c * 0.8);
+    if (h > 0.05 && h < 0.62) {
+      float c = cloudy(vec2(az * 2.64 + uTime * 0.013, el * 7.9 + 2.0));
+      c = smoothstep(0.5, 0.78, c) * smoothstep(0.05, 0.22, h) * (1.0 - smoothstep(0.4, 0.62, h));
+      vec3 cloudBase = mix(mix(uMid, uTop, 0.45) * 1.06, uTop * 1.7 + 0.01, uNight);
+      vec3 cloud = mix(cloudBase, uHalo * mix(0.98, 0.55, uNight), max(exp(-md * 4.0) * uMoonA, exp(-sd * 2.4) * uDusk));
+      col = mix(col, cloud, c * 0.8);
+    }
 
     // Far mountains: sharp crests, faces turned to the light catch it, gullies, haze at the foot
-    float x = az;
-    float k0 = 1.5, a0 = 0.21, e = 0.004;
-    float r0 = horizon + 0.004 + ridged(x * k0, 1.0) * a0;
-    float slope = (ridged((x + e) * k0, 1.0) - ridged((x - e) * k0, 1.0)) * a0 / (2.0 * e);
-    // Faces only catch the light on the side of the sky the path looks toward; behind the walker
-    // (seen only when wandering) the range stays in shadow
-    float lit = smoothstep(0.05, 0.7, -slope * sign(uLightDir.x)) * smoothstep(2.7, 1.7, abs(az));
-    float gully = smoothstep(0.55, 0.85, vnoise(vec2(x * 110.0, el * 7.0))) * smoothstep(horizon, r0, el);
-    vec3 c0 = uRidge0 * (0.92 + lit * 0.24 - gully * 0.1) + uMoon * lit * mix(0.07, 0.03, uNight);
-    c0 = mix(c0, uHorizon, (1.0 - smoothstep(horizon, r0, el)) * mix(0.45, 0.2, uNight));
-    col = mix(col, c0, smoothstep(0.0012, -0.0012, el - r0));
+    if (h < 0.225) {
+      float x = az;
+      float k0 = 1.5, a0 = 0.21, e = 0.012;
+      float r0 = horizon + 0.004 + ridged(x * k0, 1.0) * a0;
+      if (el < r0 + 0.0012) {
+        float slope = (ridged((x + e) * k0, 1.0) - ridged((x - e) * k0, 1.0)) * a0 / (2.0 * e);
+        // Faces only catch the light on the side of the sky the path looks toward; behind the walker
+        // (seen only when wandering) the range stays in shadow
+        float lit = smoothstep(0.0, 1.1, -slope * sign(uLightDir.x)) * smoothstep(2.7, 1.7, abs(az));
+        float gully = smoothstep(0.55, 0.85, vnoise(vec2(x * 110.0, el * 7.0))) * smoothstep(horizon, r0, el);
+        vec3 c0 = uRidge0 * (0.94 + lit * 0.14 - gully * 0.08) + uMoon * lit * mix(0.05, 0.03, uNight);
+        c0 = mix(c0, uHorizon, (1.0 - smoothstep(horizon, r0, el)) * mix(0.5, 0.2, uNight));
+        col = mix(col, c0, smoothstep(0.0012, -0.0012, el - r0));
+      }
+      // Mid hills with a fringe of trees, then the nearest ridge of forest
+      if (h < 0.12) {
+        float r1 = horizon + 0.004 + fbm(vec2(x * 2.2 + 7.0, 7.0)) * 0.085 + treeline(x, 140.0, 0.012, 3.0);
+        vec3 c1 = mix(uRidge1, uHorizon, (1.0 - smoothstep(horizon - 0.01, r1, el)) * mix(0.3, 0.12, uNight));
+        col = mix(col, c1, smoothstep(0.0012, -0.0012, el - r1));
+        float r2 = horizon - 0.012 + fbm(vec2(x * 3.0 + 13.0, 13.0)) * 0.06
+          + max(treeline(x, 220.0, 0.02, 9.0), treeline(x, 97.0, 0.026, 21.0) * 0.85);
+        col = mix(col, uRidge2, smoothstep(0.0012, -0.0012, el - r2));
+      }
+    }
 
-    // Mid hills with a fringe of trees
-    float r1 = horizon + 0.004 + fbm(vec2(x * 2.2 + 7.0, 7.0)) * 0.085 + treeline(x, 140.0, 0.012, 3.0);
-    vec3 c1 = mix(uRidge1, uHorizon, (1.0 - smoothstep(horizon - 0.01, r1, el)) * mix(0.3, 0.12, uNight));
-    col = mix(col, c1, smoothstep(0.0012, -0.0012, el - r1));
-
-    // The nearest ridge of forest
-    float r2 = horizon - 0.012 + fbm(vec2(x * 3.0 + 13.0, 13.0)) * 0.06
-      + max(treeline(x, 220.0, 0.02, 9.0), treeline(x, 97.0, 0.026, 21.0) * 0.85);
-    col = mix(col, uRidge2, smoothstep(0.0012, -0.0012, el - r2));
-
-    // Mist pooling along the horizon
-    float mist = exp(-abs(el - horizon + 0.02) * 22.0) * (0.55 + 0.45 * fbm(vec2(az * 3.0 + uTime * 0.01, 1.0)));
-    col = mix(col, uFogLow, mist * 0.55);
+    // Mist pooling along the horizon. At the very foot it is exactly the fog the ground fades into,
+    // so there is no line where the ground ends.
+    float drift = 0.55 + 0.45 * cloudy(vec2(az * 3.0 + uTime * 0.01, 1.0));
+    float mist = max(exp(-max(el, 0.0) * 24.0) * drift * 0.75, smoothstep(0.03, 0.0, el));
+    col = mix(col, uFogLow + airlight(max(dot(d, uSunDir), 0.0)), mist);
     gl_FragColor = vec4(col, 1.0);
   }
 `;
@@ -309,27 +354,34 @@ export const groundFrag = /* glsl */ `
   ${lightUniforms}
   varying vec3 vWorld;
   varying float vDepth;
-  ${common}
+  float pathX(float z) { return 2.2 * sin(z * 0.045) + 1.2 * sin(z * 0.11 + 1.3); }
+  ${baked}
   ${fogFn}
   void main() {
     vec2 q = vWorld.xz;
     float dx = abs(vWorld.x - pathX(vWorld.z));
-    float edge = fbm(q * 0.7) * 0.9 + vnoise(q * 3.0) * 0.25;
+    float edge = soft(q * 0.7) * 0.9 + fine(q * 3.0) * 0.25;
     float path = 1.0 - smoothstep(0.75, 1.35, dx + edge * 0.55 - 0.25);
-    vec3 col = uGround * (0.65 + 0.7 * fbm(q * 0.3));
-    vec3 pc = uPath * (0.7 + 0.5 * fbm(q * 2.2)) * (0.85 + 0.3 * vnoise(q * 9.0));
+    float broad = soft(q * 0.3), rough = soft(q * 2.2 + 5.0), grit = fine(q * 9.0);
+    vec3 col = uGround * (0.55 + 0.9 * broad) * (0.8 + 0.4 * rough);
+    vec3 pc = uPath * (0.6 + 0.7 * rough) * (0.82 + 0.36 * grit);
     col = mix(col, pc, path);
     // Bioluminescent moss in patches beside the path
-    float moss = smoothstep(0.72, 0.8, fbm(q * 1.4 + 3.0)) * (1.0 - path) * smoothstep(7.0, 1.6, dx);
-    float speck = step(0.93, vnoise(q * 14.0)) * moss;
-    col += uGlow * (moss * 0.12 + speck * 0.5) * (0.75 + 0.25 * sin(uTime * 1.2 + q.x * 2.0)) * (0.2 + 0.8 * smoothstep(0.15, 0.6, uNight));
+    float moss = smoothstep(0.72, 0.8, soft(q * 1.4 + 3.0)) * (1.0 - path) * smoothstep(7.0, 1.6, dx);
+    float speck = step(0.93, fine(q * 14.0)) * moss;
+    col += uGlow * (moss * 0.12 + speck * 0.7) * (0.75 + 0.25 * sin(uTime * 1.2 + q.x * 2.0)) * (0.2 + 0.8 * smoothstep(0.15, 0.6, uNight));
     // Dappled late sun through the canopy
-    float dapple = smoothstep(0.56, 0.72, fbm(q * 0.42 + vec2(uTime * 0.008, 3.0))) * smoothstep(0.5, 0.75, vnoise(q * 1.7));
-    col += uMoon * dapple * (1.0 - uNight) * (0.1 + path * 0.06);
-    // Lantern light pooling on the ground
-    float w = warmAt(vWorld + vec3(0.0, 0.6, 0.0), 0.3);
-    col += uWarm * w * (0.07 + path * 0.1);
-    col = applyFog(col, vDepth, 0.0, speck * 0.7);
+    float dapple = smoothstep(0.52, 0.7, soft(q * 0.42 + vec2(uTime * 0.008, 3.0))) * smoothstep(0.42, 0.7, soft(q * 1.7));
+    float s = toward(vWorld);
+    col += uMoon * dapple * (1.0 - uNight) * (0.13 + path * 0.12) * (0.6 + 0.8 * grit);
+    // The sky's own light lies over the ground, a little stronger toward the sun or moon
+    col += uSky * (0.18 + 0.3 * path) * (0.5 + rough) + uScatter * s * s * s * s * (0.03 + 0.09 * path) * rough;
+    // Lantern light pooling on the ground: what it lands on keeps its own colour
+    vec2 near = lightAt(vWorld + vec3(0.0, 0.6, 0.0), 0.2);
+    float w = near.x;
+    vec3 soil = mix(vec3(0.2, 0.21, 0.1), vec3(0.52, 0.42, 0.32), path) * (0.45 + 0.8 * rough) * (0.75 + 0.5 * grit);
+    col += warmth(w) * soil * w / (1.0 + w * 0.42) * 1.1 + uGlow * near.y * (0.1 + 0.3 * rough) * (0.7 + 0.6 * grit);
+    col = applyFog(col, vWorld, vDepth, s, speck * 0.7);
     gl_FragColor = vec4(col, 1.0);
   }
 `;
@@ -367,9 +419,11 @@ export const mistFrag = /* glsl */ `
     shape *= smoothstep(0.0, 0.18, vUv.x) * (1.0 - smoothstep(0.82, 1.0, vUv.x));
     float near = smoothstep(1.2, 8.0, vDepth);
     float far = 1.0 - smoothstep(55.0, 80.0, vDepth);
-    float w = warmAt(vWorld, 0.22);
-    vec3 col = mix(uFogLow * 1.35, uWarm * 0.8, clamp(w * 0.35, 0.0, 0.55));
-    gl_FragColor = vec4(col, shape * uOpacity * near * far * mix(0.35, 1.0, uNight) * uFace);
+    float a = shape * uOpacity * near * far * mix(0.35, 1.0, uNight) * uFace;
+    if (a < 0.003) discard; // most of a bank is clear air: no need to light it
+    float w = lightAt(vWorld, 0.22).x;
+    vec3 col = mix(uFogLow * 1.25 + airlight(toward(vWorld)) * 1.2, warmth(w) * 0.85, clamp(w * 0.4, 0.0, 0.6));
+    gl_FragColor = vec4(col, a);
   }
 `;
 
@@ -408,7 +462,7 @@ export const fireflyFrag = /* glsl */ `
     float d = length(gl_PointCoord - 0.5);
     float core = smoothstep(0.14, 0.0, d);
     float halo = smoothstep(0.5, 0.0, d) * 0.45;
-    vec3 fly = uGlow * halo + vec3(0.72, 1.0, 0.86) * core;
+    vec3 fly = uGlow * halo + vec3(0.9, 1.5, 1.15) * core;
     vec3 mote = vec3(1.0, 0.88, 0.7) * (halo * 0.6 + core * 0.8); // sunlit dust and pollen by day
     gl_FragColor = vec4(mix(mote, fly, smoothstep(0.2, 0.55, uNight)), vA);
   }
@@ -500,6 +554,7 @@ export const flameFrag = /* glsl */ `
   uniform float uTime;
   uniform vec3 uWarm;
   uniform vec3 uEmber;
+  uniform float uFire;      // 0 unlit, 1 burning in full; also fades with the fog
   varying vec2 vUv;
   ${common}
   void main() {
@@ -517,22 +572,29 @@ export const flameFrag = /* glsl */ `
       f = max(f, smoothstep(w, w * 0.25, abs(dx)) * step(y, 1.0) * (1.0 - y * 0.85));
     }
     float outer = smoothstep(0.05, 0.3, f);
-    float core = smoothstep(0.4, 0.8, f);
-    vec3 col = mix(uEmber * 1.15, uWarm * 1.15, core) + vec3(0.1, 0.07, 0.02) * smoothstep(0.75, 0.95, f);
-    gl_FragColor = vec4(col, outer * 0.95);
+    float core = smoothstep(0.3, 0.75, f);
+    // Ember red at the edges, amber within, nearly white at the heart
+    vec3 col = mix(uEmber * vec3(1.3, 0.95, 0.6), vec3(1.5, 0.8, 0.3), core) + vec3(0.4, 0.55, 0.45) * smoothstep(0.65, 0.95, f);
+    gl_FragColor = vec4(col, outer * 0.95 * uFire);
   }
 `;
 
 // ── Soft glow halos (lanterns, windows, the fire, the sapling) ──
-export const haloVert = eyesVert;
+// Light caught in the air around a flame. It thins out toward the ground, so it never ends in a line.
+export const haloVert = /* glsl */ `
+  varying vec2 vUv;
+  varying float vY;
+  void main() { vUv = uv; vec4 wp = modelMatrix * vec4(position, 1.0); vY = wp.y; gl_Position = projectionMatrix * viewMatrix * wp; }
+`;
 export const haloFrag = /* glsl */ `
   uniform vec3 uColor;
   uniform float uIntensity;
   varying vec2 vUv;
+  varying float vY;
   void main() {
     float d = length(vUv - 0.5) * 2.0;
-    float g = exp(-d * d * 5.0) * 0.55 + exp(-d * 14.0) * 0.6;
-    gl_FragColor = vec4(uColor, g * uIntensity * smoothstep(1.0, 0.75, d));
+    float g = exp(-d * d * 4.0) * 0.4 + exp(-d * 11.0) * 0.3;
+    gl_FragColor = vec4(uColor, g * uIntensity * smoothstep(1.0, 0.6, d) * smoothstep(0.0, 1.1, vY));
   }
 `;
 

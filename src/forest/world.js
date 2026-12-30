@@ -7,22 +7,11 @@ import * as S from "./shaders.js";
 export const pathX = (z) => 2.2 * Math.sin(z * 0.045) + 1.2 * Math.sin(z * 0.11 + 1.3);
 
 const hex = (h) => new Vec3(((h >> 16) & 255) / 255, ((h >> 8) & 255) / 255, (h & 255) / 255);
+const rgb = (r, g, b) => new Vec3(r, g, b);
 export const C = {
   warm: hex(0xfeb192),      // peach: the human world
   ember: hex(0xb8552f),
   glow: hex(0x01b36c),      // jungle: the spirit world
-  moon: hex(0x8fbdb2),      // cold teal moonlight on edges
-  base: hex(0x040e0a),      // near silhouettes
-  fog: hex(0x0c2624),
-  fogLow: hex(0x123532),
-  top: hex(0x010609),
-  horizon: hex(0x1a3f3b),
-  halo: hex(0x8f6556),
-  ridge0: hex(0x143532),
-  ridge1: hex(0x11312e),
-  ridge2: hex(0x0c2624),
-  ground: hex(0x030a07),
-  path: hex(0x111a17),
 };
 
 // Where the walker stands at each stop, and how far the day has turned to night there
@@ -44,19 +33,43 @@ const nightAt = (z) => {
   return 1;
 };
 
-// The light along the walk: late golden afternoon at the start, sunset at the grove,
-// blue hour by the sapling, full moonlit night from the workshop on.
-// "moon" is whatever lights the edges: low gold sun by day, cold teal moon by night.
+// The light along the walk. Every stop has its own hour, and the hours blend as you walk between them.
+//   sky:    top, mid, horizon, and the halo of light around the sun or moon
+//   air:    fog, the low mist, how much light the air catches toward the sun or moon, how thick it is
+//   forest: silhouettes, light from the open sky, the rim light and where it comes from, earth, path, ridges
+//   finish: exposure, contrast, saturation, glow, rays; lift colours the shadows, gain the highlights
 const TIME = [
-  { n: 0, top: 0x4b6c78, horizon: 0xe9ad86, halo: 0xffcb94, fog: 0x56695f, fogLow: 0x667158, base: 0x132b1c, moon: 0xffcd8c,
-    ground: 0x1b2919, path: 0x584833, ridge0: 0xc9a48a, ridge1: 0xa69a88, ridge2: 0x8a8f80, density: 0.018, lx: 0.95, ly: 0.32 },
-  { n: 0.36, top: 0x33455e, horizon: 0xdb8a6c, halo: 0xeea082, fog: 0x45525a, fogLow: 0x5c5957, base: 0x10211b, moon: 0xf6ae90,
-    ground: 0x152019, path: 0x36332d, ridge0: 0x4e5966, ridge1: 0x424e5a, ridge2: 0x36434d, density: 0.026, lx: 0.95, ly: 0.4 },
-  { n: 0.62, top: 0x131e35, horizon: 0x374b5f, halo: 0x89737f, fog: 0x1b2f34, fogLow: 0x283c3e, base: 0x08160f, moon: 0x9cc0bf,
-    ground: 0x07100c, path: 0x19211e, ridge0: 0x213539, ridge1: 0x1b2f32, ridge2: 0x16292b, density: 0.03, lx: 0.8, ly: 0.62 },
-  { n: 1, top: 0x010609, horizon: 0x1a3f3b, halo: 0x8f6556, fog: 0x0c2624, fogLow: 0x123532, base: 0x040e0a, moon: 0x8fbdb2,
-    ground: 0x030a07, path: 0x111a17, ridge0: 0x143532, ridge1: 0x11312e, ridge2: 0x0c2624, density: 0.031, lx: 0.72, ly: 0.7 },
+  { n: 0, // the arrival: late gold
+    top: 0x4d7594, mid: 0xdcb4a0, horizon: 0xffb87c, halo: 0xffbb74, fog: 0x6d7a7a, fogLow: 0x918a76, scatter: rgb(0.46, 0.25, 0.08), density: 0.018,
+    base: 0x11271a, sky: rgb(0.026, 0.055, 0.054), moon: 0xffc37a, lx: 0.95, ly: 0.32, ground: 0x1b2717, path: 0x604632, ridge0: 0xcba68c, ridge1: 0xa58e7c, ridge2: 0x827f70,
+    exposure: 1, contrast: 0.32, saturation: 1.0, glow: 0.55, rays: 0.5, lift: rgb(0.0, 0.014, 0.018), gain: rgb(1.03, 0.99, 0.96) },
+  { n: 0.16, // the lookout: amber
+    top: 0x3b5e7c, mid: 0xd69a82, horizon: 0xffa266, halo: 0xffa663, fog: 0x5c6a70, fogLow: 0x7d7368, scatter: rgb(0.46, 0.21, 0.07), density: 0.021,
+    base: 0x0f231d, sky: rgb(0.024, 0.048, 0.056), moon: 0xffb274, lx: 0.95, ly: 0.35, ground: 0x172319, path: 0x523d31, ridge0: 0xb87f6c, ridge1: 0x85716b, ridge2: 0x606564,
+    exposure: 1.02, contrast: 0.32, saturation: 1.0, glow: 0.6, rays: 0.5, lift: rgb(0.0, 0.014, 0.022), gain: rgb(1.04, 0.99, 0.95) },
+  { n: 0.36, // the grove: peach dusk
+    top: 0x31455f, mid: 0xbd8a7c, horizon: 0xffa878, halo: 0xff9f70, fog: 0x454f5c, fogLow: 0x6a5f60, scatter: rgb(0.36, 0.17, 0.08), density: 0.026,
+    base: 0x0d1c1c, sky: rgb(0.022, 0.04, 0.054), moon: 0xffb08c, lx: 0.95, ly: 0.4, ground: 0x121d1a, path: 0x3c332e, ridge0: 0x6f5f6b, ridge1: 0x4f525f, ridge2: 0x3c4a57,
+    exposure: 1.05, contrast: 0.32, saturation: 0.96, glow: 0.95, rays: 0.3, lift: rgb(0.0, 0.012, 0.022), gain: rgb(1.04, 0.99, 0.96) },
+  { n: 0.56, // DateNight's sapling: blue hour
+    top: 0x122a46, mid: 0x35557a, horizon: 0x8c8a98, halo: 0xb87a6a, fog: 0x213e52, fogLow: 0x33566c, scatter: rgb(0.12, 0.09, 0.09), density: 0.029,
+    base: 0x07151b, sky: rgb(0.014, 0.034, 0.054), moon: 0x93bcd6, lx: 0.8, ly: 0.6, ground: 0x081318, path: 0x222c33, ridge0: 0x344c66, ridge1: 0x274156, ridge2: 0x1e3747,
+    exposure: 1.08, contrast: 0.32, saturation: 0.94, glow: 1.6, rays: 0, lift: rgb(0.0, 0.01, 0.022), gain: rgb(1.0, 1.0, 1.02) },
+  { n: 0.74, // the workshop: moonrise
+    top: 0x07152a, mid: 0x14324c, horizon: 0x2f5a6c, halo: 0x9c7f78, fog: 0x102e3e, fogLow: 0x1a4654, scatter: rgb(0.09, 0.12, 0.13), density: 0.03,
+    base: 0x050f14, sky: rgb(0.01, 0.028, 0.042), moon: 0x9fc6d2, lx: 0.76, ly: 0.66, ground: 0x050f13, path: 0x182328, ridge0: 0x1b3e4e, ridge1: 0x163442, ridge2: 0x102a36,
+    exposure: 1.1, contrast: 0.32, saturation: 0.95, glow: 1.9, rays: 0.4, lift: rgb(0.0, 0.012, 0.02), gain: rgb(1.03, 1.0, 0.98) },
+  { n: 0.9, // the trails: teal night
+    top: 0x030e17, mid: 0x0e333a, horizon: 0x205355, halo: 0x8f7a68, fog: 0x0c2b30, fogLow: 0x15403f, scatter: rgb(0.045, 0.075, 0.07), density: 0.031,
+    base: 0x040d0e, sky: rgb(0.008, 0.028, 0.032), moon: 0x9acbc2, lx: 0.73, ly: 0.69, ground: 0x040c0b, path: 0x151e1e, ridge0: 0x173f40, ridge1: 0x123435, ridge2: 0x0d292b,
+    exposure: 1.1, contrast: 0.32, saturation: 0.95, glow: 1.9, rays: 0.35, lift: rgb(0.0, 0.014, 0.016), gain: rgb(1.04, 1.0, 0.96) },
+  { n: 1, // the campfire: deep night around the one warm thing in it
+    top: 0x01070b, mid: 0x071e20, horizon: 0x17423e, halo: 0x86705a, fog: 0x092120, fogLow: 0x103431, scatter: rgb(0.03, 0.08, 0.065), density: 0.033,
+    base: 0x030c0a, sky: rgb(0.005, 0.022, 0.021), moon: 0x86bfae, lx: 0.72, ly: 0.7, ground: 0x030908, path: 0x131a17, ridge0: 0x11322f, ridge1: 0x0e2a28, ridge2: 0x0a201f,
+    exposure: 1.1, contrast: 0.34, saturation: 1.0, glow: 1.9, rays: 0, lift: rgb(0.0, 0.012, 0.012), gain: rgb(1.05, 1.0, 0.94) },
 ].map((k) => Object.fromEntries(Object.entries(k).map(([key, v]) => [key, typeof v === "number" && v > 2 ? hex(v) : v])));
+// What the light is right now: update() blends it from the hours above, and the shaders read it from here
+const NOW = Object.fromEntries(Object.entries(TIME[0]).map(([key, v]) => [key, v.clone ? v.clone() : v]));
 
 // The grove: each project is a tree, grown by its impact. The waypost at the edge of the
 // grove carries one arrow board per project; the boards are the links.
@@ -136,9 +149,14 @@ export async function buildWorld({ quality = 1, onProgress = () => {}, note = ()
     uNoise: { value: null },
     uWarm: { value: C.warm },
     uGlow: { value: C.glow },
-    uFog: { value: C.fog },
-    uFogLow: { value: C.fogLow },
+    uFog: { value: NOW.fog },
+    uFogLow: { value: NOW.fogLow },
     uFogDensity: { value: 0.031 },
+    uScatter: { value: NOW.scatter },
+    uSky: { value: NOW.sky },
+    uCam: { value: new Vec3() },
+    uSunDir: { value: new Vec3(0, 0, -1) },
+    uFacing: { value: new Vec3(0, 0, 1) },
     uNight: { value: 0 },
     uLightDir: { value: new Vec3(0.72, 0.7, 0) },
     uBill: { value: 0 },
@@ -366,7 +384,7 @@ export async function buildWorld({ quality = 1, onProgress = () => {}, note = ()
     const x = at(pr.dx, pr.z);
     const tree = place(i % 2 ? "groveB" : "groveA", x, 0, pr.z, h, { glow: 2.2, shade: 0.9, flip: i % 2 ? -1 : 1 });
     // The grove glows from its roots
-    const root = addLight(new Vec3(x, 0, pr.z), 0, { lit: 0.55 });
+    const root = addLight(new Vec3(x, 0.5, pr.z + 0.6), -0.9, { lit: 0.55 });
     addHalo(new Vec3(x, 0.5, pr.z + 0.4), 3.5 + pr.impact * 1.2, C.glow, root);
     trees[pr.id] = { tree, root };
   });
@@ -388,7 +406,9 @@ export async function buildWorld({ quality = 1, onProgress = () => {}, note = ()
   let focusId = null;
   // DateNight: the sapling, glowing in its own small clearing
   const sap = place("sapling", at(2.7, -79), 0, -79, 3.3, { glow: 1.6, shade: 0.9, flip: 1 });
-  addHalo(new Vec3(sap.x, 0.9, sap.z + 0.1), 4.5, C.glow, addLight(new Vec3(sap.x, 1, sap.z), 0, { lit: 1 }));
+  const sapLight = addLight(new Vec3(sap.x, 1.6, sap.z + 0.3), -2.2, { lit: 1 });
+  sapLight.boost = 1.35;
+  addHalo(new Vec3(sap.x, 1.5, sap.z + 0.1), 6, C.glow, sapLight);
 
   // The workshop
   const cabin = place("cabin", at(-7.6, -104), 0, -104, 7, { flip: 1, sway: 0, shade: 1, emit: 1 });
@@ -414,10 +434,10 @@ export async function buildWorld({ quality = 1, onProgress = () => {}, note = ()
   place("campfire", fireX, 0, -150, 0.85, { flip: 1, sway: 0, shade: 1, emit: 1 });
   place("rocksA", fireX - 2.6, 0, -149.2, 0.9, { flip: 1 });
   place("rocksB", fireX + 2.8, 0, -150.6, 1.0, { flip: -1 });
-  const fireLight = addLight(new Vec3(fireX, 0.9, -149.6), 2.6, { ignite: -150 + 30, flick: 2.2 });
+  const fireLight = addLight(new Vec3(fireX, 0.9, -149.6), 4.6, { ignite: -150 + 30, flick: 2.2 });
   addHalo(new Vec3(fireX, 0.8, -149.9), 6.5, C.warm, fireLight);
   const flame = add(new Mesh(standing, new Material({
-    uniforms: { uTime: common.uTime, uWarm: { value: C.warm }, uEmber: { value: C.ember } }, vert: S.flameVert, frag: S.flameFrag, blend: "add",
+    uniforms: { uTime: common.uTime, uWarm: { value: C.warm }, uEmber: { value: C.ember }, uFire: { value: 0 } }, vert: S.flameVert, frag: S.flameFrag, blend: "add",
   }), 6));
   flame.position.set(fireX, 0.18, -149.95);
   flame.scale.set(1.3, 1.7, 1);
@@ -500,7 +520,7 @@ export async function buildWorld({ quality = 1, onProgress = () => {}, note = ()
       g.a2.data.set([it.opacity, it.flip, it.glow, it.rim], i * 4);
     });
     const mesh = add(new Mesh(cutout.extend({ instanceMatrix: g.matrix, aP1: g.a1, aP2: g.a2 }, n), new Material({
-      uniforms: { ...common, map: { value: g.tex }, uRimPx: { value: g.rimPx }, uBase: { value: C.base }, uMoon: { value: C.moon } },
+      uniforms: { ...common, map: { value: g.tex }, uRimPx: { value: g.rimPx }, uBase: { value: NOW.base }, uMoon: { value: NOW.moon } },
       vert: S.cutoutVert, frag: S.cutoutFrag, cutout: true,
     })));
     mesh.cull = false;
@@ -515,10 +535,10 @@ export async function buildWorld({ quality = 1, onProgress = () => {}, note = ()
     uniforms: {
       ...common,
       uCamRight: { value: new Vec3(1, 0, 0) }, uCamUp: { value: new Vec3(0, 1, 0) }, uCamFwd: { value: new Vec3(0, 0, -1) },
-      uTanHalf: { value: new Vec3(1, 1, 0) }, uMoon: { value: C.moon },
-      uSunH: { value: 0.12 }, uSunA: { value: 1 }, uMoonA: { value: 0 }, uSun: { value: C.moon },
-      uTop: { value: C.top }, uHorizon: { value: C.horizon }, uHalo: { value: C.halo },
-      uRidge0: { value: C.ridge0 }, uRidge1: { value: C.ridge1 }, uRidge2: { value: C.ridge2 },
+      uTanHalf: { value: new Vec3(1, 1, 0) }, uMoon: { value: NOW.moon },
+      uSunH: { value: 0.12 }, uSunA: { value: 1 }, uDusk: { value: 1 }, uMoonA: { value: 0 }, uSun: { value: NOW.moon },
+      uTop: { value: NOW.top }, uMid: { value: NOW.mid }, uHorizon: { value: NOW.horizon }, uHalo: { value: NOW.halo },
+      uRidge0: { value: NOW.ridge0 }, uRidge1: { value: NOW.ridge1 }, uRidge2: { value: NOW.ridge2 },
     },
     vert: S.skyVert, frag: S.skyFrag,
   }), 10));
@@ -528,13 +548,13 @@ export async function buildWorld({ quality = 1, onProgress = () => {}, note = ()
   const ground = add(new Mesh(new Geometry({
     position: { data: new Float32Array([-130, 0, -240, -130, 0, 60, 130, 0, -240, 130, 0, 60]), size: 3 },
   }, { index: { data: new Uint16Array([0, 1, 2, 1, 3, 2]) }, count: 6 }), new Material({
-    uniforms: { ...common, uGround: { value: C.ground }, uPath: { value: C.path }, uMoon: { value: C.moon } }, vert: S.groundVert, frag: S.groundFrag,
+    uniforms: { ...common, uGround: { value: NOW.ground }, uPath: { value: NOW.path }, uMoon: { value: NOW.moon } }, vert: S.groundVert, frag: S.groundFrag,
   }), 5));
   ground.cull = false;
 
   const edgeOn = []; // flat banks of mist and light that fade when seen side-on
   // ── Sun shafts: slanting beams of late light through the first stretch of trees ──
-  const shafts = { ...common, uSun: { value: C.moon }, uShaft: { value: 1 } };
+  const shafts = { ...common, uSun: { value: NOW.moon }, uShaft: { value: 1 } };
   for (let z = 14; z > -62; z -= R(5, 8)) {
     const m = add(new Mesh(standing, new Material({ uniforms: { ...shafts, uSeed: { value: rnd() }, uFace: { value: 1 } }, vert: S.mistVert, frag: S.shaftFrag, blend: "add" }), 3));
     edgeOn.push(m);
@@ -608,14 +628,17 @@ export async function buildWorld({ quality = 1, onProgress = () => {}, note = ()
     let i = 0;
     while (i < TIME.length - 2 && n > TIME[i + 1].n) i++;
     const a = TIME[i], b = TIME[i + 1], k = Math.min(1, Math.max(0, (n - a.n) / (b.n - a.n)));
-    for (const key of ["top", "horizon", "halo", "fog", "fogLow", "base", "moon", "ground", "path", "ridge0", "ridge1", "ridge2"]) {
-      C[key].lerpVectors(a[key], b[key], k);
+    for (const key in NOW) {
+      if (NOW[key].lerpVectors) NOW[key].lerpVectors(a[key], b[key], k);
+      else NOW[key] = a[key] + (b[key] - a[key]) * k;
     }
-    common.uFogDensity.value = a.density + (b.density - a.density) * k;
-    common.uLightDir.value.set(a.lx + (b.lx - a.lx) * k, a.ly + (b.ly - a.ly) * k, 0);
+    common.uFogDensity.value = NOW.density;
+    common.uLightDir.value.set(NOW.lx, NOW.ly, 0);
   };
   const sm = (a, b, x) => { const u = Math.min(1, Math.max(0, (x - a) / (b - a))); return u * u * (3 - 2 * u); };
   let night = 0;
+  const sun = { x: 0.5, y: 0.5 };       // where the sun or moon is on the screen
+  const look = { lift: NOW.lift, gain: NOW.gain, rayTint: NOW.halo, sun, exposure: 1, contrast: 0, saturation: 1, glow: 1, rays: 0, edge: 0.6 };
   let bill = 0, faced = false;          // how far the world has turned to face a wandering walker
   const noted = new Set();
   const once = (id) => { if (!noted.has(id)) { noted.add(id); note(id); } };
@@ -640,9 +663,27 @@ export async function buildWorld({ quality = 1, onProgress = () => {}, note = ()
     const su = sky.material.uniforms;
     su.uSunH.value = 0.13 - 0.2 * sm(0, 0.42, night);   // the sun sinks behind the ridges by the grove
     su.uSunA.value = 1 - sm(0.36, 0.5, night);
+    su.uDusk.value = 1 - sm(0.42, 0.72, night);
     su.uMoonA.value = sm(0.48, 0.75, night);
     shafts.uShaft.value = 1 - sm(0.12, 0.34, night);
     ffMat.uniforms.uCamZ.value = camZ;
+
+    // The sun, then the moon, lights the air around it and throws the rays. The glow moves over
+    // from one to the other during blue hour, while both are faint.
+    {
+      const k = sm(0.48, 0.7, night), low = Math.max(0.01, su.uSunH.value - 0.008), az = 0.42 - 0.27 * k, el = low + (0.26 - low) * k;
+      const d = common.uSunDir.value.set(Math.sin(az) * Math.cos(el), Math.sin(el), -Math.cos(az) * Math.cos(el));
+      common.uCam.value.copy(cam.position);
+      const v = cam.viewProj, w = v[3] * d.x + v[7] * d.y + v[11] * d.z;
+      if (w > 0.05) {
+        sun.x = (v[0] * d.x + v[4] * d.y + v[8] * d.z) / w * 0.5 + 0.5;
+        sun.y = (v[1] * d.x + v[5] * d.y + v[9] * d.z) / w * 0.5 + 0.5;
+      }
+      // Rays fade out as their source leaves the view, sets, or is behind the walker
+      const off = Math.max(Math.abs(sun.x - 0.5), Math.abs(sun.y - 0.5));
+      look.rays = NOW.rays * (w > 0.05 ? 1 - sm(0.5, 0.9, off) : 0) * (night < 0.5 ? 1 - sm(0.3, 0.45, night) : sm(0.68, 0.76, night));
+    }
+    look.exposure = NOW.exposure; look.contrast = NOW.contrast; look.saturation = NOW.saturation; look.glow = NOW.glow;
 
     // Lanterns ignite one by one ahead of the walker, then flicker
     for (const l of lights) {
@@ -652,24 +693,37 @@ export async function buildWorld({ quality = 1, onProgress = () => {}, note = ()
         l.lit = Math.min(1, l.lit + dt * (0.9 + rnd() * 2) * (rnd() < 0.3 ? 0.2 : 1));
       }
     }
+    const wake = sm(0.2, 0.55, night); // the forest's own light comes up as night falls
     for (const l of lights) {
       const fl = 0.86 + 0.08 * Math.sin(t * 7.3 + l.seed) + 0.06 * Math.sin(t * 13.1 + l.seed * 2) * l.flick;
-      l.now = l.base * l.lit * fl * (l.boost ?? 1);
+      l.now = l.base * l.lit * fl * (l.boost ?? 1) * (l.base < 0 ? wake : 1);
       if (l.item) setP1(l.item, 3, l.lit * fl * (l.boost ?? 1));
       if (l.halo) {
         const d = Math.max(0.5, -(l.halo.mesh.position.z - camZ));
-        const fogK = Math.exp(-Math.pow(d * 0.028, 2));
-        l.halo.mesh.material.uniforms.uIntensity.value = l.lit * fl * fogK * (l.boost ?? 1) * (l.base > 0 ? 1 : 1);
+        const fogK = Math.exp(-Math.pow(d * NOW.density, 2));
+        // Walking through a glow should not fill the view with it
+        l.halo.mesh.material.uniforms.uIntensity.value = l.lit * fl * fogK * (l.boost ?? 1) * (0.25 + 0.75 * sm(1, 9, d));
       }
     }
-    // Sapling halo has no flame; keep it softly alive
-    // Pick the eight lights nearest the walker for the shaders
+    {
+      const d = Math.max(0, camZ - flame.position.z);
+      flame.material.uniforms.uFire.value = fireLight.lit * Math.exp(-Math.pow(d * NOW.density * 0.8, 2));
+    }
+    // Pick the eight lights that matter most to the view: near a point a few steps ahead, and in reach
     ranked.length = 0;
-    for (const l of lights) if (l.now > 0.01) ranked.push(l);
-    ranked.sort((a, b) => a.pos.distanceToSquared(cam.position) - b.pos.distanceToSquared(cam.position));
+    tmp.set(cam.position.x - cam.world[8] * 7, cam.position.y, cam.position.z - cam.world[10] * 7);
+    for (const l of lights) {
+      l.far = l.pos.distanceToSquared(tmp);
+      // Lights behind the walker give way to the ones in view
+      if ((l.pos.x - cam.position.x) * cam.world[8] + (l.pos.z - cam.position.z) * cam.world[10] > 4) l.far += 500;
+      if (Math.abs(l.now) > 0.01 && l.far < 1300) ranked.push(l);
+    }
+    ranked.sort((a, b) => a.far - b.far);
+    // Each fades out before it loses its place, so none of them ever pops
+    const limit = Math.min(1300, ranked[S.MAX_LIGHTS]?.far ?? 1300);
     for (let i = 0; i < S.MAX_LIGHTS; i++) {
       const l = ranked[i];
-      if (l) lightSlots[i].set(l.pos.x, l.pos.y, l.pos.z, l.now); else lightSlots[i].set(0, -100, 0, 0);
+      if (l) lightSlots[i].set(l.pos.x, l.pos.y, l.pos.z, l.now * sm(0, 0.25, 1 - l.far / limit)); else lightSlots[i].set(0, -100, 0, 0);
     }
     common.uLightN.value = Math.min(ranked.length, S.MAX_LIGHTS);
 
@@ -684,6 +738,7 @@ export async function buildWorld({ quality = 1, onProgress = () => {}, note = ()
     common.uBill.value = bill;
     if (bill > 0) {
       right.set(e[0], 0, e[2]).normalize();
+      common.uFacing.value.set(-right.z * bill, 0, 1 - bill + right.x * bill).normalize();
       for (const m of facers) m.facing = cam;
       const fz = e[10] / (Math.hypot(e[8], e[10]) || 1); // 1 looking down the path, -1 looking back
       const face = 1 + (sm(0.25, 0.8, Math.abs(fz)) - 1) * bill;
@@ -693,6 +748,7 @@ export async function buildWorld({ quality = 1, onProgress = () => {}, note = ()
       faced = true;
     } else if (faced) {
       for (const m of facers) m.facing = null;
+      common.uFacing.value.set(0, 0, 1);
       for (const m of edgeOn) m.material.uniforms.uFace.value = 1;
       faced = false;
     }
@@ -817,13 +873,13 @@ export async function buildWorld({ quality = 1, onProgress = () => {}, note = ()
     if (!hovered && pointer) hovered = targets.find((T) => inHit(T, pointer.x, pointer.y)) || null;
     for (const T of targets) { const on = T === hovered ? 1 : 0; T.hover += (on - T.hover) * Math.min(1, dt * (on ? 6 : 3)); }
     // Glows that are out are not drawn either
-    for (const m of facers) { const u = m.material.uniforms, k = u.uIntensity || u.uAlpha; m.visible = !k || k.value > 0.002; }
+    for (const m of facers) { const u = m.material.uniforms, k = u.uIntensity || u.uAlpha || u.uFire; m.visible = !k || k.value > 0.002; }
     watchers.visible = revealT > 0;
     return { hovered };
   }
 
   return {
-    scene, update,
+    scene, update, look,
     textures: [noise, ...Object.values(groups).map((g) => g.tex)],
     // Which board (if any) sits under a screen point; used for taps
     pick(x, y) {

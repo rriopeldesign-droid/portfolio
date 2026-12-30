@@ -328,7 +328,7 @@ export async function start() {
       document.body.classList.toggle("sign-hover", !!hovered?.url);
     }
 
-    renderer.render(world.scene, camera);
+    renderer.render(world.scene, camera, world.look);
 
     if (++frames === 2) {
       root.classList.add("forest-ready");

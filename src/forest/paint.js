@@ -210,19 +210,21 @@ function branches(p, ctx, x, y, ang, len, w, depth, opts, tips) {
 // every frame. The same four layers as fbm() in shaders.js, made to tile every NOISE_TILE units.
 export const NOISE_TILE = 8;
 export function paintNoise(seed, { W = 512 } = {}) {
-  const r = makeRng(seed), out = new Uint8Array(W * W * 4).fill(255), sum = new Float32Array(W * W);
-  for (let o = 0, cells = NOISE_TILE, amp = 0.5; o < 4; o++, cells *= 2, amp *= 0.5) {
+  const r = makeRng(seed), out = new Uint8Array(W * W * 4).fill(255), sum = new Float32Array(W * W), fine = new Float32Array(W * W);
+  for (let o = 0, cells = NOISE_TILE, amp = 0.5; o < 5; o++, cells *= 2, amp *= 0.5) {
+    const into = o < 4 ? sum : fine; // red: the four soft layers. green: one fine layer on its own
+    if (o === 4) amp = 1;
     const lattice = Float32Array.from({ length: cells * cells }, () => r());
     for (let y = 0; y < W; y++) {
       const fy = (y / W) * cells, iy = Math.floor(fy), ty = fy - iy, uy = ty * ty * (3 - 2 * ty), y1 = ((iy + 1) % cells) * cells, y0 = iy * cells;
       for (let x = 0; x < W; x++) {
         const fx = (x / W) * cells, ix = Math.floor(fx), tx = fx - ix, ux = tx * tx * (3 - 2 * tx), x1 = (ix + 1) % cells;
         const top = lattice[y0 + ix] + (lattice[y0 + x1] - lattice[y0 + ix]) * ux, bot = lattice[y1 + ix] + (lattice[y1 + x1] - lattice[y1 + ix]) * ux;
-        sum[y * W + x] += amp * (top + (bot - top) * uy);
+        into[y * W + x] += amp * (top + (bot - top) * uy);
       }
     }
   }
-  for (let i = 0; i < sum.length; i++) out[i * 4] = Math.round(sum[i] * 255);
+  for (let i = 0; i < sum.length; i++) { out[i * 4] = Math.round(sum[i] * 255); out[i * 4 + 1] = Math.round(fine[i] * 255); }
   return { data: out, w: W, h: W, aspect: 1, anchors: {} };
 }
 

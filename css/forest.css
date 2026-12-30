@@ -14,6 +14,7 @@ html:has(.forest-page) { background: #010609; overflow-x: clip; }
   overflow-x: clip;
 }
 .forest-page::after { opacity: 0.075; z-index: 2; } /* grain on the forest, never on the words or buttons */
+.forest-on .forest-page::after { display: none; } /* the live forest finishes its own picture: grain, vignette and all */
 .forest-page ::selection { background: rgb(var(--f-peach)); color: rgb(var(--f-forest)); }
 
 /* ── Backdrop: a painted sky in CSS, shown before (or instead of) the 3D forest ── */
@@ -38,10 +39,15 @@ html:has(.forest-page) { background: #010609; overflow-x: clip; }
 }
 /* On the walk, the backdrop is a still of the forest's own opening view (npm run build:still).
    The camera's height of view is fixed, so scaled to cover it lines up with the live scene at any
-   width, and the canvas fades in over the same trees. The gradient shows while the still loads. */
-.forest-on .forest-sky { background: url("/img/forest-still.webp") center / cover, linear-gradient(#6d7d80, #b08f77 36%, #56655a 52%, #1a2a1b 66%, #111c12); }
-.forest-on .forest-sky::after, .forest-on .forest-moon { display: none; }
-@media (max-aspect-ratio: 4/5) { .forest-on .forest-sky { background-image: url("/img/forest-still-tall.webp"), linear-gradient(#6d7d80, #b08f77 36%, #56655a 52%, #1a2a1b 66%, #111c12); } }
+   width, and the canvas fades in over the same trees. The gradient shows while the still loads.
+   The dark edges are laid on top here, the same shape as in the live view (post.js). */
+.forest-on .forest-sky {
+  --edges: radial-gradient(ellipse 85% 75% at 50% 45%, rgba(0, 3, 3, 0) 42%, rgba(0, 3, 3, 0.1) 56%, rgba(0, 3, 3, 0.3) 75%, rgba(0, 3, 3, 0.5) 94%, rgba(0, 3, 3, 0.6) 108%);
+  --haze: linear-gradient(#7e8279, #8c876f 20%, #978765 46%, #978a64 52%, #40452e 58%, #232c1d 66%, #25291b);
+  background: var(--edges), url("/img/forest-still.webp") center / cover, var(--haze);
+}
+.forest-on .forest-sky::after, .forest-on .forest-moon, .forest-on .forest-vignette { display: none; }
+@media (max-aspect-ratio: 4/5) { .forest-on .forest-sky { background-image: var(--edges), url("/img/forest-still-tall.webp"), var(--haze); } }
 #forest-canvas {
   position: fixed; inset: 0; width: 100%; height: 100%; z-index: 1; display: none;
   opacity: 0; transition: opacity 0.9s ease;
@@ -54,13 +60,13 @@ html:has(.forest-page) { background: #010609; overflow-x: clip; }
 }
 
 /* ── Nav ── */
-.forest-nav { position: fixed; top: 0; left: 0; right: 0; z-index: 50; background: linear-gradient(rgba(1, 6, 9, 0.7), rgba(1, 6, 9, 0)); }
+.forest-nav { position: fixed; top: 0; left: 0; right: 0; z-index: 50; background: linear-gradient(rgba(1, 6, 9, 0.8), rgba(1, 6, 9, 0.62) 55%, rgba(1, 6, 9, 0)); }
 .forest-nav-row { max-width: 80rem; margin: 0 auto; padding: 1.5rem 2rem; display: flex; align-items: center; justify-content: space-between; }
 @media (min-width: 768px) { .forest-nav-row { padding: 1.5rem 3rem; } }
 .forest-logo { font-family: 'Syne', sans-serif; font-weight: 800; font-size: 1.5rem; letter-spacing: -0.02em; color: rgb(var(--f-cream)); text-decoration: none; }
 .forest-links { display: none; gap: 2rem; align-items: center; }
 @media (min-width: 768px) { .forest-links { display: flex; } }
-.forest-page .nav-link { color: rgb(var(--f-cream) / 0.6); }
+.forest-page .nav-link { color: rgb(var(--f-cream) / 0.88); text-shadow: 0 1px 8px rgba(0, 0, 0, 0.55); }
 .forest-page .nav-link:hover { color: rgb(var(--f-cream)); }
 .forest-toggle { color: rgb(var(--f-cream)); background: none; border: 0; padding: 0; }
 @media (min-width: 768px) { .forest-toggle { display: none; } }
@@ -77,6 +83,7 @@ html:has(.forest-page) { background: #010609; overflow-x: clip; }
 .forest-page .forest-menu .nav-link:hover, .forest-page .forest-menu .nav-link:focus-visible { background: rgb(var(--f-cream) / 0.12); border-color: rgb(var(--f-cream) / 0.2); color: rgb(var(--f-cream)); }
 .forest-page .forest-menu .forest-pill { min-height: 3.5rem; margin-top: 0.375rem; font-size: 0.875rem; border-radius: 0.875rem; }
 .forest-pill {
+  text-shadow: none;
   display: inline-flex; align-items: center; justify-content: center;
   font-size: 0.75rem; font-weight: 600; letter-spacing: 0.1em; text-transform: uppercase;
   color: rgb(var(--f-forest)); background: rgb(var(--f-peach)); padding: 0.5rem 1rem; border-radius: 999px;
@@ -93,11 +100,11 @@ main#journey, .forest-footer, .forest-hud { position: relative; z-index: 3; }
 .stop-card { position: relative; max-width: 31rem; text-shadow: 0 1px 14px rgba(0, 0, 0, 0.7); }
 .stop-card::before {
   content: ''; position: absolute; inset: -34% -30% -26%; z-index: -1; pointer-events: none;
-  background: radial-gradient(closest-side, rgba(1, 7, 6, 0.9), rgba(1, 7, 6, 0.8) 50%, rgba(1, 7, 6, 0.45) 75%, rgba(1, 7, 6, 0));
+  background: radial-gradient(closest-side, rgba(1, 7, 6, 0.84), rgba(1, 7, 6, 0.75) 50%, rgba(1, 7, 6, 0.42) 76%, rgba(1, 7, 6, 0));
 }
 .stop-tag {
   display: flex; align-items: center; gap: 0.6rem; margin-bottom: 1.25rem;
-  font-size: 0.6875rem; font-weight: 600; letter-spacing: 0.16em; text-transform: uppercase; color: rgb(var(--f-cream) / 0.82);
+  font-size: 0.6875rem; font-weight: 600; letter-spacing: 0.16em; text-transform: uppercase; color: rgb(var(--f-cream) / 0.94);
   text-shadow: 0 1px 3px rgba(0, 0, 0, 0.9), 0 0 18px rgba(0, 0, 0, 0.8);
 }
 .stop-tag::before { content: ''; width: 6px; height: 6px; border-radius: 50%; background: rgb(var(--f-jungle)); box-shadow: 0 0 10px rgb(var(--f-jungle)); }
@@ -124,7 +131,7 @@ main#journey, .forest-footer, .forest-hud { position: relative; z-index: 3; }
 
 .grove-list { margin-top: 1.5rem; list-style: none; padding: 0; border-top: 1px solid rgb(var(--f-cream) / 0.12); }
 .grove-list a, .grove-plain { display: flex; justify-content: space-between; gap: 1.5rem; padding: 0.8rem 0; border-bottom: 1px solid rgb(var(--f-cream) / 0.12); color: rgb(var(--f-cream) / 0.9); text-decoration: none; font-size: 0.95rem; transition: color 0.3s ease, padding 0.3s ease; }
-.grove-list b { font-weight: 600; font-variant-numeric: tabular-nums; color: rgb(var(--f-cream) / 0.6); font-size: 0.85rem; }
+.grove-list b { font-weight: 600; font-variant-numeric: tabular-nums; color: rgb(var(--f-cream) / 0.72); font-size: 0.85rem; }
 .grove-list a:hover { color: rgb(var(--f-peach)); padding-left: 0.35rem; }
 .grove-list a:hover b { color: rgb(var(--f-peach)); }
 .grove-plain { color: rgb(var(--f-cream) / 0.55); }

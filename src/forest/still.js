@@ -16,7 +16,8 @@ async function shoot(name, w, h, fov, quality) {
   camera.position.set(pathX(z), 1.62, z);
   camera.lookAt(pathX(z - 9), 1.75, z - 9);
   world.update(0, 0, camera, null);
-  renderer.render(world.scene, camera);
+  world.look.edge = 0; // the page darkens the edges itself (.forest-sky), to fit any window
+  renderer.render(world.scene, camera, world.look);
   const out = new OffscreenCanvas(w, h), x = out.getContext("2d");
   x.imageSmoothingQuality = "high";
   x.drawImage(canvas, 0, 0, w, h);

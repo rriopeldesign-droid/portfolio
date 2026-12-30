@@ -334,7 +334,7 @@ Build notes on the homepage, published November 20, 2026. The homepage is a walk
 - The sky is one shader (gradient, stars, a low sun and moon, drifting cloud, three ridges of mountains and distant conifers), drawn by true view direction so it stays put in the distance. The light runs from golden afternoon to moonlit night along the walk.
 - Scrolling sets where the walker is headed; the walker goes at a walking pace. Each project in the grove is a tree whose height comes from its impact.
 - Wander mode: WASD or arrow keys and drag-to-look on desktop, a thumb-stick drag on touch, with a couple of easter eggs off the path.
-- Complete without JavaScript; needs WebGL2; respects reduced motion; loads after the text has painted, over a still of the same view; about 35 KB of code gzipped.
+- Complete without JavaScript; needs WebGL2; respects reduced motion; loads after the text has painted, over a still of the same view; about 40 KB of code gzipped.
 
 ---
 

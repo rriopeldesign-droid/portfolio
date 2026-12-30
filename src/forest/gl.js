@@ -1,6 +1,7 @@
 // gl.js: the forest's own small WebGL2 renderer.
 // It does only what this scene needs: flat planes, instanced cutouts, points, two kinds of
 // blending and one camera. It replaced three.js, which was 88% of the download for the same picture.
+import { Post } from "./post.js";
 
 // ── Small maths ──────────────────────────────────────────────────────────────
 
@@ -131,17 +132,23 @@ in vec3 position;
 in vec2 uv;
 in mat4 instanceMatrix;
 `;
+// Colours leave a shader at half strength, which leaves room for light up to twice as bright as white
 const FRAG = `#version 300 es
 #define varying in
 #define texture2D texture
 #define gl_FragColor outColor
+#define main shade
 precision highp float;
 out vec4 outColor;
+`;
+const FRAG_END = `
+#undef main
+void main() { shade(); outColor.rgb *= 0.5; }
 `;
 
 export class Renderer {
   constructor(canvas) {
-    const gl = canvas.getContext("webgl2", { alpha: false, antialias: true, depth: true, stencil: false, powerPreference: "high-performance" });
+    const gl = canvas.getContext("webgl2", { alpha: false, antialias: false, depth: false, stencil: false, powerPreference: "high-performance" });
     if (!gl) throw new Error("no WebGL2");
     this.gl = gl; this.canvas = canvas; this.dpr = 1; this.frame = 0; this.calls = 0;
     this.programs = new Map();
@@ -151,18 +158,18 @@ export class Renderer {
     this.planes = Array.from({ length: 6 }, () => new Float32Array(4));
     this.aniso = gl.getExtension("EXT_texture_filter_anisotropic");
     this.parallel = gl.getExtension("KHR_parallel_shader_compile");
-    gl.clearColor(1 / 255, 6 / 255, 9 / 255, 1);
-    gl.enable(gl.DEPTH_TEST);
+    this.post = new Post(gl);
+    gl.clearColor(0.002, 0.012, 0.018, 1);
     gl.depthFunc(gl.LEQUAL);
     gl.cullFace(gl.BACK);
   }
 
   setSize(w, h, dpr) {
     this.dpr = dpr;
-    const W = Math.floor(w * dpr), H = Math.floor(h * dpr);
+    const W = Math.max(1, Math.floor(w * dpr)), H = Math.max(1, Math.floor(h * dpr));
     if (this.canvas.width !== W) this.canvas.width = W;
     if (this.canvas.height !== H) this.canvas.height = H;
-    this.gl.viewport(0, 0, W, H);
+    this.post.setSize(W, H);
   }
 
   // Start compiling a material's shaders without waiting for them
@@ -172,7 +179,7 @@ export class Renderer {
     let p = this.programs.get(key);
     if (!p) {
       const { gl } = this, id = gl.createProgram();
-      const parts = [[gl.VERTEX_SHADER, VERT + mat.vert], [gl.FRAGMENT_SHADER, FRAG + mat.frag]].map(([type, src]) => {
+      const parts = [[gl.VERTEX_SHADER, VERT + mat.vert], [gl.FRAGMENT_SHADER, FRAG + mat.frag + FRAG_END]].map(([type, src]) => {
         const s = gl.createShader(type);
         gl.shaderSource(s, src); gl.compileShader(s); gl.attachShader(id, s);
         return s;
@@ -211,10 +218,11 @@ export class Renderer {
     const { gl, parallel } = this;
     for (const m of scene) this.program(m.material);
     if (parallel) {
-      const done = () => [...this.programs.values()].every((p) => gl.getProgramParameter(p.id, parallel.COMPLETION_STATUS_KHR));
+      const done = () => [...this.programs.values(), ...this.post.programs].every((p) => gl.getProgramParameter(p.id, parallel.COMPLETION_STATUS_KHR));
       while (!done()) await new Promise((r) => setTimeout(r, 8));
     }
     for (const p of this.programs.values()) this.ready(p);
+    for (const p of this.post.programs) this.post.use(p);
   }
 
   // Send a painted texture to the GPU, then let go of the page's copy
@@ -298,7 +306,8 @@ export class Renderer {
     return true;
   }
 
-  render(scene, cam) {
+  // look: the colour mood to finish the picture with (see post.js)
+  render(scene, cam, look) {
     const { gl, draws, planes } = this, frame = ++this.frame, e = cam.viewProj;
     for (let i = 0; i < 6; i++) {
       const row = i >> 1, sign = i & 1 ? -1 : 1, p = planes[i];
@@ -319,6 +328,8 @@ export class Renderer {
     }
     draws.sort((a, b) => b.solid - a.solid || a.order - b.order || (a.solid ? 0 : b.depth - a.depth) || a.id - b.id);
 
+    this.post.begin();
+    gl.enable(gl.DEPTH_TEST);
     gl.disable(gl.BLEND);
     gl.depthMask(true);
     gl.clear(gl.COLOR_BUFFER_BIT | gl.DEPTH_BUFFER_BIT);
@@ -358,6 +369,7 @@ export class Renderer {
       else gl.drawElements(gl.TRIANGLES, g.count, gl.UNSIGNED_SHORT, 0);
     }
     gl.bindVertexArray(null);
+    this.post.end(look);
     this.calls = draws.length;
   }
 
