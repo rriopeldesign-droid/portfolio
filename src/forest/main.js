@@ -2,10 +2,9 @@
 // The page is complete without this file; it only adds the world behind the words.
 // Wander mode (a HUD toggle) lets the walker leave the path: keys or drag on a desktop,
 // a thumb-stick drag on touch. Two hidden ways out live in the forest: the Hollow and the saucer.
-import { WebGLRenderer, PerspectiveCamera, Vector3, ColorManagement, LinearSRGBColorSpace } from "three";
+import { Renderer, Camera, Vec3 } from "./gl.js";
 import { buildWorld, pathX, STOPS } from "./world.js";
-
-ColorManagement.enabled = false;
+import { createResolution } from "./resolution.js";
 
 const smooth = (a, b, x) => { const t = Math.min(1, Math.max(0, (x - a) / (b - a))); return t * t * (3 - 2 * t); };
 // The walker's pace, in world units: a steady walk, eased in and out. Scrolling sets where the
@@ -28,13 +27,17 @@ export async function start() {
   const small = matchMedia("(max-width: 720px)").matches;
   const coarse = matchMedia("(pointer: coarse)").matches;
 
-  const renderer = new WebGLRenderer({ canvas, antialias: true, powerPreference: "high-performance" });
-  renderer.outputColorSpace = LinearSRGBColorSpace;
-  renderer.setClearColor(0x010609, 1);
-  let dpr = Math.min(devicePixelRatio || 1, small ? 1.5 : 1.75);
-  renderer.setPixelRatio(dpr);
+  const renderer = new Renderer(canvas);
+  // Full sharpness is two pixels per point, or less on very large screens so the total stays sensible.
+  // The resolution controller scales that down only while a device can't keep pace.
+  const MAX_PIXELS = small || coarse ? 3.5e6 : 9e6;
+  const resolution = createResolution();
+  const density = () => {
+    const best = Math.min(devicePixelRatio || 1, 2, Math.sqrt(MAX_PIXELS / (innerWidth * innerHeight)));
+    return Math.max(best * resolution.scale, Math.min(best, 0.8));
+  };
 
-  const camera = new PerspectiveCamera(55, 1, 0.1, 160);
+  const camera = new Camera(55, 0.1, 160);
   const world = await buildWorld({
     quality: small || coarse ? 0.7 : 1,
     onProgress: (p) => { if (loading) loading.style.setProperty("--p", p.toFixed(2)); },
@@ -55,12 +58,11 @@ export async function start() {
   };
 
   const resize = () => {
-    const w = innerWidth, h = innerHeight;
-    renderer.setSize(w, h, false);
-    camera.aspect = w / h;
-    camera.fov = w / h < 0.8 ? 68 : 55;
-    camera.updateProjectionMatrix();
-    world.setSize(h, renderer.getPixelRatio(), camera.fov);
+    const w = innerWidth, h = innerHeight, dpr = density();
+    resolution.pause();
+    renderer.setSize(w, h, dpr);
+    camera.setLens(w / h < 0.8 ? 68 : 55, w / h);
+    world.setSize(h, dpr, camera.fov);
     measure();
   };
   addEventListener("resize", resize);
@@ -202,6 +204,7 @@ export async function start() {
     }
   }
   toggle?.addEventListener("click", () => setWander(!wander.on));
+  if (toggle) toggle.disabled = false;
 
   const KEYMAP = { ArrowUp: "f", KeyW: "f", ArrowDown: "b", KeyS: "b", ArrowLeft: "l", KeyA: "l", ArrowRight: "r", KeyD: "r", ShiftLeft: "run", ShiftRight: "run" };
   addEventListener("keydown", (e) => {
@@ -246,8 +249,8 @@ export async function start() {
 
   // ── The walk ──
   const cam = { z: STOPS[0].cam, v: 0, look: 0, dist: 0 };
-  const camPos = new Vector3(), lookAt = new Vector3();
-  let last = performance.now(), t0 = last, frames = 0, slow = 0, running = true;
+  const camPos = new Vec3(), lookAt = new Vec3();
+  let last = performance.now(), t0 = last, frames = 0, running = true;
 
   // Start where the page already is (a reload halfway down should not walk from the start)
   readScroll(scrollY);
@@ -256,8 +259,9 @@ export async function start() {
 
   function frame(now) {
     if (!running) return;
-    const dt = Math.min(0.05, (now - last) / 1000);
+    const ms = now - last, dt = Math.min(0.05, ms / 1000);
     last = now;
+    if (resolution.frame(now, ms)) resize();
     const t = (now - t0) / 1000;
 
     readScroll(scrollY);
@@ -326,14 +330,7 @@ export async function start() {
 
     renderer.render(world.scene, camera);
 
-    // Keep it smooth: if frames run long, render fewer pixels
-    frames++;
-    if (dt > 0.026) slow++;
-    if (frames % 90 === 0) {
-      if (slow > 40 && dpr > 0.85) { dpr = Math.max(0.85, dpr - 0.25); renderer.setPixelRatio(dpr); resize(); }
-      slow = 0;
-    }
-    if (frames === 2) {
+    if (++frames === 2) {
       root.classList.add("forest-ready");
       // Back from the void (/#wander): already off the path, turned toward the saucer
       if (location.hash === "#wander") {
@@ -347,21 +344,14 @@ export async function start() {
   }
   // Spread the GPU's start-up work instead of doing it all in the first frame: shaders compile
   // in the background where supported, and textures go to the GPU a couple at a time.
-  try { await renderer.compileAsync(world.scene, camera); } catch {}
-  const texes = new Set();
-  world.scene.traverse((o) => {
-    for (const m of [].concat(o.material || [])) {
-      if (m.map) texes.add(m.map);
-      for (const u of Object.values(m.uniforms || {})) if (u.value?.isTexture) texes.add(u.value);
-    }
-  });
+  await renderer.compile(world.scene);
   let n = 0;
-  for (const t of texes) {
-    renderer.initTexture(t);
+  for (const tex of world.textures) {
+    renderer.upload(tex);
     if (++n % 2 === 0) await new Promise((r) => setTimeout(r, 0));
   }
   requestAnimationFrame(frame);
-  if (/[?&]debug\b/.test(location.search)) window.__forest = { world, renderer, camera };
+  if (/[?&]debug\b/.test(location.search)) window.__forest = { world, renderer, camera, resolution };
 
   // Skip the walk: stop rendering and show the page plainly
   document.getElementById("skipWalk")?.addEventListener("click", () => {
@@ -373,6 +363,9 @@ export async function start() {
     renderer.dispose();
   });
   document.addEventListener("visibilitychange", () => {
-    if (!document.hidden && running) { last = performance.now(); }
+    if (!document.hidden && running) { last = performance.now(); resolution.pause(); }
   });
+  // Phones can take the graphics memory back while the tab is away. Start fresh when they return it.
+  canvas.addEventListener("webglcontextlost", (e) => { if (running) { running = false; e.preventDefault(); } });
+  canvas.addEventListener("webglcontextrestored", () => location.reload());
 }

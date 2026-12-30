@@ -1,6 +1,20 @@
   <meta name="theme-color" content="#010609" />
+  <script>
+    // Decide how the page is laid out before anything is painted, so nothing jumps later.
+    // Walk the path only when the browser can, the visitor hasn't asked for less motion,
+    // and they haven't chosen to skip it. Otherwise the page stands on its own.
+    (function (root) {
+      var skipped = false;
+      try { skipped = localStorage.getItem('forest-skip') === '1'; } catch (e) {}
+      var walk = !skipped && 'WebGL2RenderingContext' in window && !matchMedia('(prefers-reduced-motion: reduce)').matches;
+      root.classList.add('js', walk ? 'forest-on' : 'forest-off');
+      if (skipped) root.classList.add('forest-skipped');
+    })(document.documentElement);
+  </script>
+  <!-- Not on phones: there the fonts would compete with the styles and delay the first words -->
+  <link rel="preload" href="/fonts/syne-normal-latin-c37e2f.woff2" as="font" type="font/woff2" crossorigin media="(min-width: 721px)" />
+  <link rel="preload" href="/fonts/inter-tight-normal-latin-6c70c7.woff2" as="font" type="font/woff2" crossorigin media="(min-width: 721px)" />
   <link href="/css/fonts.css" rel="stylesheet" />
-  <script>document.documentElement.classList.add('js')</script>
   <link rel="stylesheet" href="/css/style.css" />
   <link rel="stylesheet" href="/css/forest.css?v={{forestCssV}}" />
   <script src="/js/script.js" defer></script>
@@ -151,35 +165,27 @@
   <p class="forest-whisper" id="forestWhisper" aria-live="polite"></p>
   <div class="forest-hud">
     <p class="hud-loading" id="forestLoading"><span class="hud-bar" aria-hidden="true"></span>{{loading}}</p>
-    <button type="button" id="wanderToggle" class="hud-btn" aria-pressed="false" data-off="{{wander}}" data-on="{{wanderOff}}" data-hint="{{wanderHint}}" data-hint-touch="{{wanderHintTouch}}">{{wander}}</button>
+    <button type="button" id="wanderToggle" class="hud-btn" disabled aria-pressed="false" data-off="{{wander}}" data-on="{{wanderOff}}" data-hint="{{wanderHint}}" data-hint-touch="{{wanderHintTouch}}">{{wander}}</button>
     <button type="button" id="skipWalk" class="hud-btn">{{skip}}</button>
     <button type="button" id="walkAgain" class="hud-btn">{{walk}}</button>
   </div>
 
   <script>
-    // Walk the path only when the browser can, the visitor hasn't asked for less motion,
-    // and they haven't chosen to skip it. Otherwise the page stands on its own.
-    (function () {
-      var root = document.documentElement;
-      var reduce = matchMedia('(prefers-reduced-motion: reduce)').matches;
-      var skipped = false;
-      try { skipped = localStorage.getItem('forest-skip') === '1'; } catch (e) {}
-      var gl = false;
-      try { gl = !!document.createElement('canvas').getContext('webgl2'); } catch (e) {}
-      if (skipped) root.classList.add('forest-skipped');
-      if (!gl || reduce || skipped) { root.classList.add('forest-off'); return; }
-      root.classList.add('forest-on');
-      // Let the text paint first: the scene (three.js) loads once the page is idle.
-      var boot = function () {
-        import('/js/forest.js?v={{forestV}}').then(function (m) { return m.start(); }).catch(function (err) {
-          console.warn('[forest]', err);
-          root.classList.remove('forest-on');
-          root.classList.add('forest-off');
-        });
-      };
-      var idle = function () { (window.requestIdleCallback || function (f) { setTimeout(f, 200); })(boot, { timeout: 1500 }); };
-      if (document.readyState === 'complete') idle(); else addEventListener('load', idle, { once: true });
-    })();
+    (function (root) {
+      if (!root.classList.contains('forest-on')) return;
+      // The words paint first, then the forest loads. It does not wait for the page's load event,
+      // which the analytics script can hold up.
+      requestAnimationFrame(function () {
+        setTimeout(function () {
+          fetch('/js/forest-paint.js?v={{forestV}}').catch(function () {}); // the painters' file, ready in the cache when the forest asks
+          import('/js/forest.js?v={{forestV}}').then(function (m) { return m.start(); }).catch(function (err) {
+            console.warn('[forest]', err);
+            root.classList.remove('forest-on', 'forest-ready');
+            root.classList.add('forest-off');
+          });
+        }, 0);
+      });
+    })(document.documentElement);
     document.addEventListener('click', function (e) {
       if (!e.target.closest('#walkAgain')) return;
       try { localStorage.removeItem('forest-skip'); } catch (err) {}

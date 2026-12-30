@@ -5,7 +5,7 @@
 // Run with `npm run build:home` (also part of `npm run build`), after build:forest: the pages carry
 // a version stamp of the forest bundle, so run this again whenever js/forest.js changes.
 import { createHash } from "node:crypto";
-import { readFileSync, writeFileSync } from "node:fs";
+import { existsSync, readFileSync, writeFileSync } from "node:fs";
 import { pages } from "../src/home/strings.mjs";
 
 const body = readFileSync("src/home/body.html", "utf8");
@@ -31,6 +31,7 @@ for (const [lang, words] of Object.entries(pages)) {
     return words[key];
   });
   if (/[—]|&mdash;/.test(html)) throw new Error(`build-home: an em dash slipped into ${words.out}`);
+  for (const [, file] of html.matchAll(/rel="preload" href="([^"?]+)/g)) if (!existsSync("." + file)) throw new Error(`build-home: ${words.out} preloads ${file}, which does not exist`);
   writeFileSync(words.out, html);
   console.log(`build-home: wrote ${words.out}`);
 }

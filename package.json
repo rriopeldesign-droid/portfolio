@@ -5,6 +5,7 @@
   "scripts": {
     "build": "npm run build:forest && npm run build:mazing && npm run build:motion && npm run build:home && npm run build:css",
     "build:home": "node scripts/build-home.mjs",
+    "build:still": "node scripts/build-still.mjs",
     "build:mazing": "esbuild src/mazing/main.js --bundle --format=esm --minify --target=es2020 --outfile=mazing/assets/room.js",
     "build:css": "tailwindcss -i src/input.css -o css/style.css --minify",
     "build:motion": "esbuild src/motion-entry.js --bundle --format=esm --minify --target=es2020 --outfile=js/vendor/motion.js",

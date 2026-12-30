@@ -13,7 +13,7 @@ html:has(.forest-page) { background: #010609; overflow-x: clip; }
   /* clip, not hidden: hidden turns the body into a scroll container and breaks the sticky cards */
   overflow-x: clip;
 }
-.forest-page::after { opacity: 0.075; }
+.forest-page::after { opacity: 0.075; z-index: 2; } /* grain on the forest, never on the words or buttons */
 .forest-page ::selection { background: rgb(var(--f-peach)); color: rgb(var(--f-forest)); }
 
 /* ── Backdrop: a painted sky in CSS, shown before (or instead of) the 3D forest ── */
@@ -36,12 +36,15 @@ html:has(.forest-page) { background: #010609; overflow-x: clip; }
   background: radial-gradient(circle at 42% 40%, #f3ece0, #d8d1c3 72%);
   box-shadow: 0 0 80px 22px rgba(254, 177, 146, 0.14);
 }
-/* Once the 3D forest has faded in, retire the painted moon: the canvas lets a little of the
-   page behind it through at soft edges, and a second moon would glow through the treetops */
-.forest-ready .forest-moon { opacity: 0; transition: opacity 0.6s ease 2.4s; }
+/* On the walk, the backdrop is a still of the forest's own opening view (npm run build:still).
+   The camera's height of view is fixed, so scaled to cover it lines up with the live scene at any
+   width, and the canvas fades in over the same trees. The gradient shows while the still loads. */
+.forest-on .forest-sky { background: url("/img/forest-still.webp") center / cover, linear-gradient(#6d7d80, #b08f77 36%, #56655a 52%, #1a2a1b 66%, #111c12); }
+.forest-on .forest-sky::after, .forest-on .forest-moon { display: none; }
+@media (max-aspect-ratio: 4/5) { .forest-on .forest-sky { background-image: url("/img/forest-still-tall.webp"), linear-gradient(#6d7d80, #b08f77 36%, #56655a 52%, #1a2a1b 66%, #111c12); } }
 #forest-canvas {
   position: fixed; inset: 0; width: 100%; height: 100%; z-index: 1; display: none;
-  opacity: 0; transition: opacity 2.2s ease;
+  opacity: 0; transition: opacity 0.9s ease;
 }
 .forest-on #forest-canvas { display: block; }
 .forest-ready #forest-canvas { opacity: 1; }
@@ -131,11 +134,13 @@ main#journey, .forest-footer, .forest-hud { position: relative; z-index: 3; }
 .forest-footer a:hover { color: rgb(var(--f-cream)); }
 
 /* ── HUD ── */
-.forest-hud { position: fixed; right: 1.25rem; bottom: 1.25rem; z-index: 40; display: flex; align-items: center; gap: 1rem; }
+/* Full width, so buttons arriving on the left never move the ones already there */
+.forest-hud { position: fixed; left: 1.25rem; right: 1.25rem; bottom: 1.25rem; z-index: 40; display: flex; justify-content: flex-end; align-items: center; gap: 1rem; pointer-events: none; }
+.forest-hud > * { pointer-events: auto; }
 .hud-btn {
   font: 600 0.6875rem/1 'Inter Tight', sans-serif; letter-spacing: 0.14em; text-transform: uppercase;
-  color: rgb(var(--f-cream) / 0.62); background: rgba(1, 6, 9, 0.45); border: 1px solid rgb(var(--f-cream) / 0.16);
-  padding: 0.65rem 0.95rem; border-radius: 999px; cursor: pointer; backdrop-filter: blur(6px); -webkit-backdrop-filter: blur(6px);
+  color: rgb(var(--f-cream) / 0.68); background: rgba(1, 6, 9, 0.62); border: 1px solid rgb(var(--f-cream) / 0.16);
+  padding: 0.65rem 0.95rem; border-radius: 999px; cursor: pointer; /* no backdrop blur: over a live canvas it costs a re-blur every frame */
   transition: color 0.3s ease, border-color 0.3s ease;
 }
 .hud-btn:hover { color: rgb(var(--f-cream)); border-color: rgb(var(--f-cream) / 0.6); }
@@ -143,7 +148,9 @@ main#journey, .forest-footer, .forest-hud { position: relative; z-index: 3; }
 .forest-on #skipWalk { display: inline-block; }
 .forest-skipped #walkAgain { display: inline-block; }
 .forest-on:not(.forest-ready) .hud-loading { display: flex; }
-.hud-loading { align-items: center; gap: 0.6rem; font-size: 0.6875rem; letter-spacing: 0.14em; text-transform: uppercase; color: rgb(var(--f-cream) / 0.5); }
+/* Only worth saying when the wait is long enough to notice */
+.hud-loading { position: absolute; left: 0; bottom: 0.7rem; opacity: 0; animation: hud-loading 0.5s ease 0.8s forwards; align-items: center; gap: 0.6rem; font-size: 0.6875rem; letter-spacing: 0.14em; text-transform: uppercase; color: rgb(var(--f-cream) / 0.5); }
+@keyframes hud-loading { to { opacity: 1; } }
 .hud-bar { width: 40px; height: 1px; background: linear-gradient(90deg, rgb(var(--f-peach)) calc(var(--p, 0) * 100%), rgb(var(--f-cream) / 0.2) 0); }
 
 /* The grove's waypost boards are links: show it */
@@ -167,15 +174,17 @@ main#journey, .forest-footer, .forest-hud { position: relative; z-index: 3; }
   .forest-on .stop-inner { align-items: flex-end; padding: 0 1.25rem 12vh; }
   .forest-on .stop[data-side="right"] .stop-inner { justify-content: flex-start; }
   .stop-card::before { inset: -30% -20% -40%; }
-  .forest-hud { right: 1rem; bottom: 1rem; }
+  .forest-hud { left: 1rem; right: 1rem; bottom: 1rem; }
+  .hud-loading { bottom: 3.4rem; left: auto; right: 0; }
 }
 
 /* Plain mode: content scrolls under the nav, so give it a backing */
-.forest-off .forest-nav { background: rgba(1, 6, 9, 0.86); -webkit-backdrop-filter: blur(8px); backdrop-filter: blur(8px); }
+.forest-off .forest-nav { background: linear-gradient(rgba(1, 6, 9, 0.94) 68%, rgba(1, 6, 9, 0)); } /* fades out, so there is no hard edge over the sky */
 
 /* ── Wander mode: leave the path. The words step aside; the forest is yours. ── */
 #wanderToggle { display: none; }
-.forest-on.forest-ready #wanderToggle { display: inline-block; }
+.forest-on #wanderToggle { display: inline-block; }
+#wanderToggle:disabled { opacity: 0.4; cursor: default; }
 #wanderToggle[aria-pressed="true"] { color: rgb(var(--f-forest)); background: rgb(var(--f-peach)); border-color: rgb(var(--f-peach)); }
 .forest-wander #skipWalk { display: none; }
 html.forest-wander { overflow: hidden; }
@@ -206,7 +215,7 @@ main#journey, .forest-footer { transition: opacity 0.9s ease; }
 .field-notes {
   position: fixed; right: 1.25rem; bottom: 4.4rem; z-index: 41; width: min(21rem, calc(100vw - 2rem));
   padding: 1.25rem 1.35rem 1rem; border-radius: 14px; border: 1px solid rgb(var(--f-cream) / 0.12);
-  background: rgba(1, 8, 7, 0.82); -webkit-backdrop-filter: blur(10px); backdrop-filter: blur(10px);
+  background: rgba(1, 8, 7, 0.93);
   box-shadow: 0 24px 60px -20px rgba(0, 0, 0, 0.8); color: rgb(var(--f-cream));
 }
 .field-notes[hidden] { display: none; }
@@ -232,8 +241,8 @@ main#journey, .forest-footer { transition: opacity 0.9s ease; }
 .field-notes .sr-only { position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0 0 0 0); white-space: nowrap; }
 .notes-toast {
   position: fixed; right: 1.25rem; bottom: 4.4rem; z-index: 41; margin: 0; max-width: calc(100vw - 2rem);
-  padding: 0.6rem 0.95rem; border-radius: 999px; border: 1px solid rgb(var(--f-jungle) / 0.35); background: rgba(1, 8, 7, 0.7);
-  -webkit-backdrop-filter: blur(6px); backdrop-filter: blur(6px); font-size: 0.8125rem; color: rgb(var(--f-cream) / 0.9);
+  padding: 0.6rem 0.95rem; border-radius: 999px; border: 1px solid rgb(var(--f-jungle) / 0.35); background: rgba(1, 8, 7, 0.86);
+  font-size: 0.8125rem; color: rgb(var(--f-cream) / 0.9);
   opacity: 0; transform: translateY(6px); pointer-events: none; transition: opacity 0.6s ease, transform 0.6s ease;
 }
 .notes-toast span { font-size: 0.6875rem; font-weight: 600; letter-spacing: 0.14em; text-transform: uppercase; color: rgb(var(--f-jungle)); margin-right: 0.35rem; }

@@ -1,6 +1,8 @@
 // shaders.js: how the forest is lit.
 // All colours are display (sRGB) values; the renderer writes them straight to the screen.
 
+import { NOISE_TILE } from "./paint.js";
+
 export const MAX_LIGHTS = 8;
 
 // The path's winding line. Mirrored in world.js (pathX); keep them identical.
@@ -21,6 +23,7 @@ const common = /* glsl */ `
 
 const lightUniforms = /* glsl */ `
   uniform vec4 uLights[${MAX_LIGHTS}];
+  uniform float uLightN;    // how many of them are lit
   uniform vec3 uWarm;
   uniform vec3 uGlow;
   uniform vec3 uFog;
@@ -29,6 +32,12 @@ const lightUniforms = /* glsl */ `
   uniform float uTime;
   uniform float uNight;     // 0 = late afternoon, 1 = deep night
   uniform vec3 uLightDir;   // where edge light comes from (low sun by day, moon by night)
+`;
+
+// The baked version of fbm(), for the layers that overlap many times over
+const baked = /* glsl */ `
+  uniform sampler2D uNoise;
+  float soft(vec2 p) { return texture2D(uNoise, p / ${NOISE_TILE.toFixed(1)}).r; }
 `;
 
 // Fog: exponential-squared with depth, plus mist that settles near the ground
@@ -43,6 +52,7 @@ const fogFn = /* glsl */ `
   float warmAt(vec3 p, float falloff) {
     float acc = 0.0;
     for (int i = 0; i < ${MAX_LIGHTS}; i++) {
+      if (float(i) >= uLightN) break;
       vec3 d = uLights[i].xyz - p;
       acc += uLights[i].w / (1.0 + dot(d, d) * falloff);
     }
@@ -133,6 +143,7 @@ export const cutoutFrag = /* glsl */ `
     vec2 wdir = vec2(0.0);
     float wsum = 0.0;
     for (int i = 0; i < ${MAX_LIGHTS}; i++) {
+      if (float(i) >= uLightN) break;
       vec3 d = uLights[i].xyz - vWorld;
       float k = uLights[i].w / (1.0 + dot(d, d) * 0.22);
       wsum += k;
@@ -164,7 +175,7 @@ export const cutoutFrag = /* glsl */ `
 // ── Sky: gradient, stars, a low moon, drifting cloud, and three ridges of forest ──
 export const skyVert = /* glsl */ `
   varying vec2 vUv;
-  void main() { vUv = uv; gl_Position = vec4(position.xy * 2.0, 0.9999, 1.0); }
+  void main() { vUv = uv; gl_Position = vec4(position.xy * 2.0, 1.0, 1.0); } // at the far limit, behind everything
 `;
 
 export const skyFrag = /* glsl */ `
@@ -346,11 +357,11 @@ export const mistFrag = /* glsl */ `
   varying vec2 vUv;
   varying vec3 vWorld;
   varying float vDepth;
-  ${common}
+  ${baked}
   ${fogFn}
   void main() {
     vec2 q = vec2(vWorld.x * 0.09 + uTime * 0.018 * (0.6 + uSeed), vUv.y * 1.4 + uSeed * 7.0);
-    float n = fbm(q * vec2(1.0, 1.7) + fbm(q * 1.6 - uTime * 0.012) * 0.8);
+    float n = soft(q * vec2(1.0, 1.7) + soft(q * 1.6 - uTime * 0.012) * 0.8);
     float shape = smoothstep(0.38, 0.78, n);
     shape *= smoothstep(0.0, 0.22, vUv.y) * (1.0 - smoothstep(0.3, 1.0, vUv.y));
     shape *= smoothstep(0.0, 0.18, vUv.x) * (1.0 - smoothstep(0.82, 1.0, vUv.x));
@@ -413,12 +424,11 @@ export const shaftFrag = /* glsl */ `
   varying vec2 vUv;
   varying vec3 vWorld;
   varying float vDepth;
-  ${common}
+  ${baked}
   void main() {
-    if (uShaft < 0.01) discard;
     // Beams fall from the upper right toward the lower left, from the low sun
     float s = vUv.x + (1.0 - vUv.y) * 0.42;
-    float b = fbm(vec2(s * 5.0 + uSeed * 13.0, uTime * 0.035 + uSeed * 5.0));
+    float b = soft(vec2(s * 5.0 + uSeed * 13.0, uTime * 0.035 + uSeed * 5.0));
     float beams = smoothstep(0.5, 0.78, b);
     float fade = smoothstep(0.0, 0.25, vUv.y) * (1.0 - smoothstep(0.55, 1.0, vUv.y))
       * smoothstep(0.0, 0.2, vUv.x) * (1.0 - smoothstep(0.8, 1.0, vUv.x));

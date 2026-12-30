@@ -173,7 +173,9 @@ function initFieldNotes() {
   });
   document.addEventListener('keydown', function (e) { if (e.key === 'Escape' && !panel.hidden) { open(false); btn.focus(); } });
   document.addEventListener('click', function (e) {
-    if (!panel.hidden && !e.target.closest('.field-notes, .notes-btn')) open(false);
+    // By path, not by target: opening redraws the button, so the label that was clicked is already gone
+    var path = e.composedPath();
+    if (!panel.hidden && path.indexOf(btn) < 0 && path.indexOf(panel) < 0) open(false);
   });
   var toastTimer = 0;
   document.addEventListener('fieldnote', function (e) {

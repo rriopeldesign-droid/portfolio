@@ -327,14 +327,14 @@ Stack: Next.js and React, Tailwind CSS, table-based HTML email, Braze with Liqui
 
 URL: https://robertriopel.ca/writing/how-i-built-the-forest/ (all writing: https://robertriopel.ca/writing/)
 
-Build notes on the homepage, published November 20, 2026. The homepage is a walk through a forest made with three.js r187 and no framework; the rest of the site is plain HTML.
+Build notes on the homepage, published November 20, 2026. The homepage is a walk through a forest with no framework and no 3D library. It started on three.js and moved to its own small WebGL2 renderer in December 2026. The rest of the site is plain HTML.
 
 - No texture files: every tree, root, lantern and creature is drawn with Canvas 2D at load time by 18 seeded painters, so the forest grows the same way on every visit. Each painter writes four greyscale layers packed into one RGBA texture: A is the silhouette mask, R the warm parts (lantern paper, windows, embers), G the green glow (fungi, veins, eyes), B the bark detail. Lighting happens in the shader, so one texture can be lit differently wherever it stands. Painting runs in background workers.
-- A 2.5D diorama: painted cutouts on planes, one InstancedMesh per texture, in near, mid and far bands. Off the path, cutouts turn with your view so they never go paper-thin.
+- A 2.5D diorama: painted cutouts on planes, one instanced mesh per texture, in near, mid and far bands. Off the path, cutouts turn with your view so they never go paper-thin.
 - The sky is one shader (gradient, stars, a low sun and moon, drifting cloud, three ridges of mountains and distant conifers), drawn by true view direction so it stays put in the distance. The light runs from golden afternoon to moonlit night along the walk.
 - Scrolling sets where the walker is headed; the walker goes at a walking pace. Each project in the grove is a tree whose height comes from its impact.
 - Wander mode: WASD or arrow keys and drag-to-look on desktop, a thumb-stick drag on touch, with a couple of easter eggs off the path.
-- Complete without JavaScript; needs WebGL2; respects reduced motion; loads when the page is idle; about 170 KB gzipped including three.js.
+- Complete without JavaScript; needs WebGL2; respects reduced motion; loads after the text has painted, over a still of the same view; about 35 KB of code gzipped.
 
 ---
 

@@ -132,7 +132,7 @@
       art: `<div class="dn"><span class="brand">DateNight</span><div class="scene"><i>Drinks</i></div><div class="body"><p class="t">Jazz Night Downtown</p><p class="w">Fri, 8:00 PM &middot; The Rex Hotel</p></div><div class="btn">RSVP</div><p class="tag">Browse. RSVP. Date.<br /><em>No Swiping.</em></p></div>` },
     writing: { eyebrow: "Writing", title: "Notes from the work", line: "Essays and build notes on product design, AI design tools and how this site was made.",
       art: `<div><div class="post"><small>Build notes</small><b>How I built the forest</b></div><div class="post"><small>Essay</small><b>The End of Figma</b></div></div>` },
-    "how-i-built-the-forest": { eyebrow: "Writing &middot; Build notes", title: "How I built the forest", line: "three.js, no framework, no texture files. Every tree is painted in code.",
+    "how-i-built-the-forest": { eyebrow: "Writing &middot; Build notes", title: "How I built the forest", line: "No framework, no 3D library, no texture files. Every tree is painted in code.",
       art: `<div class="layers">${[["#f5f0eb", "A &middot; Mask", "the silhouette"], ["#feb192", "R &middot; Warm", "lanterns, windows"], ["#01b36c", "G &middot; Glow", "fungi, eyes, spores"], ["#55615b", "B &middot; Detail", "bark and grain"]].map(([c, b, s]) => `<div class="layer"><div class="sw" style="background:${c}"></div><b>${b}</b><span>${s}</span></div>`).join("")}</div>` },
   };
   const c = CARDS[new URLSearchParams(location.search).get("id")] || CARDS.work;

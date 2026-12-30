@@ -5,8 +5,8 @@
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
   <link rel="icon" type="image/png" href="/img/favicon.png" />
   <title>How I built the forest | Robert Riopel</title>
-  <meta name="description" content="How the forest homepage of robertriopel.ca is built: three.js r187, no framework, no texture files, painted cutouts in a 2.5D diorama, a one-shader sky." />
-  <meta name="keywords" content="Robert Riopel, three.js, WebGL, Canvas 2D, procedural textures, InstancedMesh, shaders, portfolio, creative coding, Robert Riopel" />
+  <meta name="description" content="How the forest homepage of robertriopel.ca is built: no framework, no 3D library, no texture files, painted cutouts in a 2.5D diorama, a one-shader sky." />
+  <meta name="keywords" content="Robert Riopel, WebGL2, Canvas 2D, procedural textures, instancing, shaders, portfolio, creative coding, Robert Riopel" />
   <meta name="author" content="Robert Riopel" />
   <meta name="robots" content="max-image-preview:large" />
   <link rel="canonical" href="https://robertriopel.ca/writing/how-i-built-the-forest/" />
@@ -16,7 +16,7 @@
   <meta property="og:type" content="article" />
   <meta property="og:url" content="https://robertriopel.ca/writing/how-i-built-the-forest/" />
   <meta property="og:title" content="How I built the forest | Robert Riopel" />
-  <meta property="og:description" content="Three.js with no framework and no texture files: every tree is painted in code at load time, packed into four-layer textures, and set in a 2.5D diorama you can walk through." />
+  <meta property="og:description" content="No framework, no 3D library and no texture files: every tree is painted in code at load time, packed into four-layer textures, and set in a 2.5D diorama you can walk through." />
   <meta property="og:image" content="https://robertriopel.ca/img/og/og-how-i-built-the-forest.jpg" />
   <meta property="og:image:width" content="1200" />
   <meta property="og:image:height" content="630" />
@@ -26,7 +26,7 @@
   <!-- Twitter Card -->
   <meta name="twitter:card" content="summary_large_image" />
   <meta name="twitter:title" content="How I built the forest | Robert Riopel" />
-  <meta name="twitter:description" content="Three.js with no framework and no texture files: every tree is painted in code at load time, packed into four-layer textures, and set in a 2.5D diorama you can walk through." />
+  <meta name="twitter:description" content="No framework, no 3D library and no texture files: every tree is painted in code at load time, packed into four-layer textures, and set in a 2.5D diorama you can walk through." />
   <meta name="twitter:image" content="https://robertriopel.ca/img/og/og-how-i-built-the-forest.jpg" />
   <meta name="twitter:image:alt" content="How I built the forest: painted cutouts, a one-shader sky and a walk you scroll" />
   <!-- Schema.org -->
@@ -38,7 +38,7 @@
         "@type": "Article",
         "@id": "https://robertriopel.ca/writing/how-i-built-the-forest/#article",
         "headline": "How I built the forest",
-        "description": "How the forest homepage of robertriopel.ca is built: three.js r187, no framework, no texture files, painted cutouts in a 2.5D diorama, a one-shader sky.",
+        "description": "How the forest homepage of robertriopel.ca is built: no framework, no 3D library, no texture files, painted cutouts in a 2.5D diorama, a one-shader sky.",
         "url": "https://robertriopel.ca/writing/how-i-built-the-forest/",
         "mainEntityOfPage": "https://robertriopel.ca/writing/how-i-built-the-forest/",
         "image": "https://robertriopel.ca/img/og/og-how-i-built-the-forest.jpg",
@@ -65,7 +65,7 @@
           "name": "Writing by Robert Riopel",
           "url": "https://robertriopel.ca/writing/"
         },
-        "keywords": "three.js, WebGL, Canvas 2D, procedural textures, InstancedMesh, shaders, portfolio, creative coding, Robert Riopel"
+        "keywords": "WebGL2, Canvas 2D, procedural textures, instancing, shaders, portfolio, creative coding, Robert Riopel"
       },
       {
         "@type": "BreadcrumbList",
@@ -145,7 +145,7 @@
       <div class="page-hero-grid">
         <div class="reveal">
           <h1 class="page-hero-title">How I built the forest</h1>
-          <p class="page-hero-line">This site&rsquo;s homepage is a walk through a forest. It&rsquo;s three.js with no framework and no texture files: every tree is painted in code when the page loads. Here&rsquo;s how it works.</p>
+          <p class="page-hero-line">This site&rsquo;s homepage is a walk through a forest. It has no framework, no 3D library and no texture files: every tree is painted in code when the page loads. Here&rsquo;s how it works.</p>
           <p class="page-hero-meta">By <a href="/about.html">Robert Riopel</a> &middot; <time datetime="2026-11-20">November 20, 2026</time> &middot; 4 min read</p>
         </div>
         <div class="reveal" role="img" aria-label="Every texture packs four layers: A is the mask, R the warm glow, G the green glow, B the bark detail.">
@@ -164,7 +164,7 @@
 
     <div class="article-body mt-14">
 <p>I rebuilt my portfolio, and it walks you through a forest.</p>
-<p>Scroll the <a href="/">homepage</a> and you walk a path from a golden afternoon into night. Each stop on the path is a section of the page: what I do, the work, DateNight, the tools I build, a little about me, and a campfire at the end where you can say hello. It&rsquo;s made with three.js r187 and no framework. The rest of the site is plain HTML.</p>
+<p>Scroll the <a href="/">homepage</a> and you walk a path from a golden afternoon into night. Each stop on the path is a section of the page: what I do, the work, DateNight, the tools I build, a little about me, and a campfire at the end where you can say hello. It started out on three.js. In December 2026 I replaced that with a small WebGL2 renderer that only does what this forest needs, which made the download about five times smaller. The rest of the site is plain HTML.</p>
 <p>I wanted the first page to be memorable and every other page to be calm and easy to read. So the forest lives only on the homepage. Every case study is a plain, light page.</p>
 
 <h2>No texture files</h2>
@@ -186,7 +186,7 @@ out[dst + x + 3] = a;                           <span class="c">// mask</span></
 <p>Painting 30-odd textures takes a moment, so it runs in background workers with <code>OffscreenCanvas</code>, and the page stays smooth while the forest is made. The arrow boards on the waypost are the exception. They carry words, so they wait for the page&rsquo;s fonts and are painted on the page itself.</p>
 
 <h2>A 2.5D diorama</h2>
-<p>The forest is painted cutouts standing on flat planes, like a stage set. There&rsquo;s one <code>InstancedMesh</code> per texture, so every tree that shares a texture is drawn in a single call. The cutouts stand in three bands: giants beside the path, a middle band, and fog silhouettes far back. Each one sways a little from the top, at its own rhythm.</p>
+<p>The forest is painted cutouts standing on flat planes, like a stage set. There&rsquo;s one instanced mesh per texture, so every tree that shares a texture is drawn in a single call. The cutouts stand in three bands: giants beside the path, a middle band, and fog silhouettes far back. Each one sways a little from the top, at its own rhythm.</p>
 <p>When you step off the path, the cutouts turn with your view, so they never go paper-thin.</p>
 
 <h2>One shader for the whole sky</h2>
@@ -210,9 +210,9 @@ out[dst + x + 3] = a;                           <span class="c">// mask</span></
 <ul>
   <li><strong>It runs only when it can.</strong> It needs WebGL2, and if your system asks for reduced motion, the page skips the walk and stands on its own.</li>
   <li><strong>You can opt out.</strong> &ldquo;Skip the walk&rdquo; stops rendering, and the page remembers the choice.</li>
-  <li><strong>Words first.</strong> The scene loads once the page is idle, after the text has painted.</li>
+  <li><strong>Words first.</strong> The scene starts loading only after the text has painted. Until it&rsquo;s ready, you see a still of the same view.</li>
   <li><strong>No big first frame.</strong> Shaders compile in the background where the browser supports it, and textures go to the GPU a couple at a time.</li>
-  <li><strong>Small for what it is.</strong> The whole forest, three.js included, is about 170 KB gzipped.</li>
+  <li><strong>Small for what it is.</strong> The whole forest is about 35 KB of code, gzipped.</li>
 </ul>
 <p>The homepage also comes in German and French. All three are generated from one template, so the forest is the same in every language.</p>
 

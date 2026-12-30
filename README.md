@@ -13,7 +13,8 @@ The source of **[robertriopel.ca](https://robertriopel.ca)**, the portfolio of R
 
 Static HTML on GitHub Pages, no framework. A push to `main` deploys it.
 
-- The homepage is a walk through a 3D forest, written with [three.js](https://threejs.org). The engine is in `src/forest/` and is bundled to `js/forest.js`.
+- The homepage is a walk through a 3D forest, drawn by its own small WebGL2 renderer (`src/forest/gl.js`). The engine is in `src/forest/` and is bundled to `js/forest.js`.
+- The opening still shown while the forest loads is rendered from the real scene. Run `npm run build:still` after changing how the first view looks.
 - `index.html`, `de/index.html` and `fr/index.html` are generated from `src/home/` (template, head per language, and the words in `src/home/strings.mjs`). Edit those, not the generated pages.
 - Styles: Tailwind CSS from `src/input.css` to `css/style.css`, plus the hand-written `css/forest.css`.
 - `llms.txt` and `llms-full.txt` describe the site for AI assistants.

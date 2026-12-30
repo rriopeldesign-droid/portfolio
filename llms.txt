@@ -31,7 +31,7 @@ The full text of every page on this site, in one file, is at https://robertriope
 ## Writing
 
 - [Writing](https://robertriopel.ca/writing/): Essays and build notes.
-- [How I built the forest](https://robertriopel.ca/writing/how-i-built-the-forest/): How the three.js forest homepage works: painted textures, a 2.5D diorama, a one-shader sky (November 2026).
+- [How I built the forest](https://robertriopel.ca/writing/how-i-built-the-forest/): How the forest homepage works: painted textures, a 2.5D diorama, a one-shader sky (November 2026).
 - [The End of Figma](https://robertriopel.ca/death-of-figma/): His researched essay on AI and the future of design tools (updated October 2026).
 
 ## Pages
