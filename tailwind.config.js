@@ -4,6 +4,7 @@ module.exports = {
     "./*.html",
     "./case-studies/**/*.html",
     "./writing/**/*.html",
+    "./privacy/**/*.html",
     "./de/**/*.html",
     "./fr/**/*.html",
     "./js/**/*.js"

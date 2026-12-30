@@ -20,6 +20,7 @@ Static HTML on GitHub Pages, no framework. A push to `main` deploys it.
 - `llms.txt` and `llms-full.txt` describe the site for AI assistants.
 - Share images: `src/og/og-image.html` (homepage and About) and `src/og/og-page.html` (every other page). With the site served on port 8123, `node scripts/build-og.mjs` renders them all to `img/og/`.
 - Writing: `writing/` holds the index and one folder per article. New articles start from `src/writing/article.html`.
+- Cookies: `js/consent.js` runs on every page. It asks the question, remembers the answer and loads Microsoft Clarity only on robertriopel.ca, only after Accept. Any link with `data-cookie-settings` reopens it. The privacy pages are `privacy/`, `de/datenschutz/` and `fr/confidentialite/`, so update all three when something changes.
 
 ```bash
 npm install

@@ -12,6 +12,7 @@ const langs = (lang) => [
 export const pages = {
   en: {
     out: "index.html", home: "/", homeLabel: "Robert Riopel, home", en: "", langs: langs("en"),
+    privacyUrl: "/privacy/", privacy: "Privacy", cookies: "Cookie settings",
     arrivalTag: "Senior product designer &middot; Canada",
     arrivalLede: "I design products that drive real business results, and build AI tools that make work faster. My work has contributed to over $8M in tangible impact.",
     cue: "Scroll to begin",
@@ -49,6 +50,7 @@ export const pages = {
 
   de: {
     out: "de/index.html", home: "/de/", homeLabel: "Robert Riopel, Startseite", en: ' hreflang="en"', langs: langs("de"),
+    privacyUrl: "/de/datenschutz/", privacy: "Datenschutz", cookies: "Cookie-Einstellungen",
     arrivalTag: "Senior Product Designer &middot; Kanada",
     arrivalLede: "Ich gestalte Produkte, die Kennzahlen bewegen, und baue die KI-Tools, die die Arbeit schneller machen. Über 8 Mio. $ messbarer Erfolg.",
     cue: "Scrollen, um den Weg zu gehen",
@@ -86,6 +88,7 @@ export const pages = {
 
   fr: {
     out: "fr/index.html", home: "/fr/", homeLabel: "Robert Riopel, accueil", en: ' hreflang="en"', langs: langs("fr"),
+    privacyUrl: "/fr/confidentialite/", privacy: "Confidentialité", cookies: "Paramètres des cookies",
     arrivalTag: "Senior Product Designer &middot; Canada",
     arrivalLede: "Je conçois des produits qui font bouger les chiffres et je crée les outils d’IA qui accélèrent le travail. Plus de 8 M$ US d’impact mesuré.",
     cue: "Faites défiler pour suivre le sentier",

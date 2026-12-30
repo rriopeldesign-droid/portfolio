@@ -97,4 +97,31 @@
     <lastmod>2026-11-20</lastmod>
     <priority>0.3</priority>
   </url>
+  <url>
+    <loc>https://robertriopel.ca/privacy/</loc>
+    <lastmod>2026-12-30</lastmod>
+    <priority>0.2</priority>
+    <xhtml:link rel="alternate" hreflang="en" href="https://robertriopel.ca/privacy/" />
+    <xhtml:link rel="alternate" hreflang="de" href="https://robertriopel.ca/de/datenschutz/" />
+    <xhtml:link rel="alternate" hreflang="fr" href="https://robertriopel.ca/fr/confidentialite/" />
+    <xhtml:link rel="alternate" hreflang="x-default" href="https://robertriopel.ca/privacy/" />
+  </url>
+  <url>
+    <loc>https://robertriopel.ca/de/datenschutz/</loc>
+    <lastmod>2026-12-30</lastmod>
+    <priority>0.2</priority>
+    <xhtml:link rel="alternate" hreflang="en" href="https://robertriopel.ca/privacy/" />
+    <xhtml:link rel="alternate" hreflang="de" href="https://robertriopel.ca/de/datenschutz/" />
+    <xhtml:link rel="alternate" hreflang="fr" href="https://robertriopel.ca/fr/confidentialite/" />
+    <xhtml:link rel="alternate" hreflang="x-default" href="https://robertriopel.ca/privacy/" />
+  </url>
+  <url>
+    <loc>https://robertriopel.ca/fr/confidentialite/</loc>
+    <lastmod>2026-12-30</lastmod>
+    <priority>0.2</priority>
+    <xhtml:link rel="alternate" hreflang="en" href="https://robertriopel.ca/privacy/" />
+    <xhtml:link rel="alternate" hreflang="de" href="https://robertriopel.ca/de/datenschutz/" />
+    <xhtml:link rel="alternate" hreflang="fr" href="https://robertriopel.ca/fr/confidentialite/" />
+    <xhtml:link rel="alternate" hreflang="x-default" href="https://robertriopel.ca/privacy/" />
+  </url>
 </urlset>

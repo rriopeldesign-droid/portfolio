@@ -48,3 +48,4 @@ The full text of every page on this site, in one file, is at https://robertriope
 - [Deutsch](https://robertriopel.ca/de/): Homepage in German.
 - [Français](https://robertriopel.ca/fr/): Homepage in French.
 - [Fun](https://robertriopel.ca/fun.html): A browser arcade maze game he built.
+- [Privacy](https://robertriopel.ca/privacy/): What the site records, and how to opt out.

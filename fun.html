@@ -30,6 +30,7 @@
   <script>document.documentElement.classList.add('js')</script>
   <link rel="stylesheet" href="/css/style.css" />
   <script src="/js/script.js" defer></script>
+  <script src="/js/consent.js" defer></script>
   <style>
     .maze-main { max-width: 680px; margin: 0 auto; padding: 24px 20px 0; }
     .maze-head { text-align: center; margin-bottom: 14px; }
@@ -170,6 +171,10 @@
       .intro-tag, .intro-name, .intro-hint, #overlay.show .ov-card, .hud-val.pop { animation: none; }
     }
 
+    .maze-foot { padding: 28px 20px 32px; text-align: center; font-size: 11px; letter-spacing: 0.08em; color: rgba(255,255,255,0.55); }
+    .maze-foot a { color: inherit; text-decoration: none; transition: color 0.2s; }
+    .maze-foot a:hover { color: #fff; }
+
     #void-teaser { text-align: center; padding: 30px 20px 50px; }
     #void-teaser p {
       font-size: 10px; color: rgba(255,255,255,0.15); letter-spacing: 0.2em; text-transform: uppercase;
@@ -251,6 +256,8 @@
       <p id="controls-hint">Arrows / WASD to move · P to pause · M for sound</p>
     </div>
   </main>
+
+  <footer class="maze-foot"><a href="/privacy/">Privacy</a> &middot; <a href="/privacy/#choice" data-cookie-settings>Cookie settings</a></footer>
 
   <script src="/js/game.js"></script>
   <!-- Cloudflare Web Analytics (cookieless) --><script type="module" src="https://static.cloudflareinsights.com/beacon.min.js" data-cf-beacon='{"token": "7efe87006c69468396ae56c5120a8e95"}'></script><!-- End Cloudflare Web Analytics -->
